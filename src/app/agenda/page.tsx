@@ -1,0 +1,75 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useApp } from "@/components/App";
+import { Protegido } from "@/components/Protegido";
+import { Ticket } from "@/components/Ticket";
+import { Avatar, Carregando, Semana, type EstadoSemana } from "@/components/ui";
+import { fornecedoresPorIds, reservasDoCliente } from "@/lib/dados";
+import { fmtDate, today } from "@/lib/datas";
+import { msgErro } from "@/lib/formato";
+import { isPast, statusReal, vivo } from "@/lib/regras";
+import type { Fornecedor, Reserva } from "@/lib/tipos";
+
+export default function Page() { return <Protegido><AgendaCliente /></Protegido>; }
+
+function AgendaCliente() {
+  const app = useApp(); const c = app.perfil!;
+  const [rs, setRs] = useState<Reserva[] | null>(null);
+  const [fs, setFs] = useState<Record<string, Fornecedor>>({});
+  const [w, setW] = useState<EstadoSemana>({ anchor: today(), exp: false, sel: null });
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await reservasDoCliente(c.id);
+        const f = await fornecedoresPorIds([...new Set(r.map((x) => x.fornecedor_id))]);
+        setFs(Object.fromEntries(f.map((x) => [x.id, x]))); setRs(r);
+      } catch (e) { app.toast(msgErro(e)); setRs([]); }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c.id, app.versao]);
+
+  const cont = useMemo(() => { const o: Record<string, number> = {}; (rs || []).forEach((b) => { if (vivo(b)) o[b.data] = (o[b.data] || 0) + 1; }); return o; }, [rs]);
+  if (!rs) return <Carregando />;
+  void app.tick;
+  const next = rs.filter((b) => vivo(b) && !isPast(b));
+  const hist = rs.filter((b) => !vivo(b) || isPast(b)).reverse();
+  const pids = [...new Set(rs.filter((b) => vivo(b) || isPast(b)).map((b) => b.fornecedor_id))];
+  const asProv = !!app.fornecedor;
+  const tk = (b: Reserva) => <Ticket key={b.id} b={b} ctx="cliente" f={fs[b.fornecedor_id]} />;
+
+  return (
+    <>
+      <div className="row" style={{ justifyContent: "space-between", marginBottom: 18, alignItems: "flex-end" }}>
+        <div><div className="label">{asProv ? "Sua conta de cliente" : "Área do cliente"}</div>
+          <div className="row" style={{ marginTop: 4, flexWrap: "nowrap" }}><Avatar id={c.id} nome={c.nome} foto={c.foto || app.fornecedor?.foto} size={52} round />
+            <div><h1>Olá, {c.nome.split(" ")[0]}</h1>{c.profissao && <div className="muted">{c.profissao}</div>}</div></div>
+          {asProv && <p className="muted" style={{ marginTop: 4 }}>Aqui ficam os horários que você marcou com outros profissionais.</p>}
+        </div>
+        <Link className="btn primary" href="/">Novo agendamento</Link>
+      </div>
+      <Semana cont={cont} w={w} setW={setW} />
+      <div className="profile">
+        <div className="stack">
+          {w.sel ? (() => { const bs = rs.filter((b) => b.data === w.sel); return <>
+            <div className="secthead"><h2>{w.sel === today() ? "Hoje" : fmtDate(w.sel)}</h2><button className="btn sm" onClick={() => setW({ ...w, sel: null })}>Ver todos</button></div>
+            {bs.length ? bs.map(tk) : <div className="empty">Nenhum agendamento neste dia.</div>}</>; })() : <>
+            <h2>Próximos agendamentos</h2>
+            {next.length ? next.map(tk) : <div className="empty">Você não tem horários marcados. <Link href="/">Buscar um profissional</Link></div>}
+            {hist.length > 0 && <><h2 style={{ marginTop: 12 }}>Histórico</h2>{hist.map(tk)}</>}
+          </>}
+        </div>
+        <aside className="stack">
+          <div className="card stack"><h3>Meus profissionais</h3>
+            {pids.length ? pids.map((id) => { const p = fs[id]; if (!p) return null; const n = rs.filter((b) => b.fornecedor_id === id && (vivo(b) || isPast(b)) && statusReal(b) !== "expirada" && statusReal(b) !== "cancelada").length; return (
+              <div key={id} className="row" style={{ flexWrap: "nowrap" }}><Avatar id={p.id} nome={p.nome} foto={p.foto} size={38} />
+                <div style={{ minWidth: 0, flex: 1 }}><Link href={`/f/${p.slug}`}><b>{p.nome}</b></Link><div className="muted" style={{ fontSize: ".8rem" }}>{p.categoria} · {n} {n === 1 ? "atendimento" : "atendimentos"}</div></div>
+                <button className="btn sm" onClick={() => app.agendar({ fornecedorId: p.id })}>Agendar</button></div>); })
+              : <p className="muted">Os profissionais com quem você agendar aparecem aqui.</p>}
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+}

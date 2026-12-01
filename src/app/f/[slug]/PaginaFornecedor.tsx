@@ -1,0 +1,150 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useApp } from "@/components/App";
+import { Avatar, CalendarioMes, Carregando, Ico, WaBtn } from "@/components/ui";
+import { CALPLUS, PIN } from "@/components/icones";
+import { fornecedorPorSlug, ocupados as buscarOcupados } from "@/lib/dados";
+import { addDays, fmtDate, iso, today } from "@/lib/datas";
+import { brl, msgErro } from "@/lib/formato";
+import { coverStyle, exigido, isOpen, mapsUrl, nextFree, pagTexto, remTexto, servicoMaisCurto, slots } from "@/lib/regras";
+import { DIAS_LONG, ORDEM } from "@/lib/constantes";
+import { MARCA } from "@/config/marca";
+import type { Fornecedor, Ocupado } from "@/lib/tipos";
+
+export function PaginaFornecedor({ slug }: { slug: string }) {
+  const app = useApp();
+  const router = useRouter();
+  const [p, setP] = useState<Fornecedor | null | undefined>(undefined);
+  const [oc, setOc] = useState<Ocupado[]>([]);
+  const [svcId, setSvcId] = useState(""); const [data, setData] = useState(""); const [mes, setMes] = useState("");
+  const [openSvc, setOpenSvc] = useState<Set<string>>(new Set());
+  const [portCat, setPortCat] = useState<string | null>(null);
+  const [jaCliente, setJaCliente] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const f = await fornecedorPorSlug(slug);
+        if (!f) { setP(null); return; }
+        const o = await buscarOcupados([f.id], today(), addDays(today(), 120));
+        setP(f); setOc(o);
+        if (!svcId || !f.servicos.find((s) => s.id === svcId)) {
+          const sv = servicoMaisCurto(f);
+          if (sv) { const n = nextFree(f, sv.duracao, o); const d = n ? n.date : today(); setSvcId(sv.id); setData(d); setMes(d.slice(0, 7)); }
+        }
+      } catch (e) { app.toast(msgErro(e)); setP(null); }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, app.versao]);
+
+  useEffect(() => {
+    if (!p || !app.uid) return;
+    import("@/lib/supabase/client").then(({ supa }) => supa().from("reservas").select("id", { count: "exact", head: true }).eq("fornecedor_id", p.id).eq("cliente_id", app.uid!).in("status", ["ativa", "pendente"]))
+      .then(({ count }) => setJaCliente(!!count));
+  }, [p, app.uid]);
+
+  if (p === undefined) return <Carregando />;
+  if (p === null) return <div className="empty">Profissional não encontrado. <Link href="/">Voltar à busca</Link></div>;
+
+  const mine = app.uid === p.dono_id;
+  const semServ = !p.servicos.length;
+  const svc = p.servicos.find((s) => s.id === svcId) || p.servicos[0];
+  const free = svc && data ? slots(p, data, svc.duracao, oc) : [];
+  const port = p.portfolio;
+  const usados = (() => { const u = new Set(port.map((x) => x.categoria || "Sem categoria")); return [...p.port_cats.filter((c) => u.has(c)), ...(u.has("Sem categoria") ? ["Sem categoria"] : [])]; })();
+  const vis = port.map((x) => ({ url: x.url, categoria: x.categoria || "Sem categoria" })).filter((x) => !portCat || x.categoria === portCat);
+  const t = today();
+  const maxMonth = iso(new Date(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1 + 3, 1)).slice(0, 7);
+  const irServicos = () => router.push("/painel?aba=servicos&novo=1");
+
+  return (
+    <>
+      <Link href="/" className="muted" style={{ fontSize: ".9rem" }}>← Voltar à busca</Link>
+      <div className="cover" style={coverStyle(p)} role="img" aria-label={`Capa de ${p.nome}`} />
+      <div className="profile">
+        <div className="stack">
+          <div className="card stack phead">
+            <div className="pavatar"><Avatar id={p.id} nome={p.nome} foto={p.foto} size={96} /></div>
+            <div><h1 style={{ fontSize: "1.8rem" }}>{p.nome}</h1>
+              <div className="row" style={{ gap: 6, marginTop: 6 }}><span className="chip cat">{p.categoria}</span>
+                {jaCliente && !mine && <span className="chip ok">Você já é cliente</span>}{mine && <span className="chip">Esta é a sua página</span>}</div></div>
+            <p>{p.descricao}</p>
+            <div className="stack" style={{ gap: 4, fontSize: ".92rem" }}>
+              <span><b>Local:</b> {p.endereco} · {p.cidade}/{p.uf}</span>
+              <span className="row" style={{ gap: 8 }}><span><b>Telefone:</b> {p.telefone}</span><WaBtn tel={p.telefone} msg={`Olá! Vi seu perfil no ${MARCA.nome} e gostaria de mais informações.`} /></span>
+            </div>
+            <div className="row">
+              {!semServ && <button className="btn primary" onClick={() => app.agendar({ fornecedorId: p.id })}><Ico svg={CALPLUS} />{mine ? "Agendar cliente" : "Agendar"}</button>}
+              <a className="btn" href={mapsUrl(p)} target="_blank" rel="noopener"><Ico svg={PIN} />Como chegar</a>
+            </div>
+          </div>
+
+          <div className="card stack">
+            <div className="secthead"><h2>Portfólio</h2>{mine && <Link className="btn sm" href="/painel?aba=fotos">Gerenciar fotos</Link>}</div>
+            {port.length > 0 && usados.length > 1 && (
+              <div className="pchips"><button className={!portCat ? "on" : ""} onClick={() => setPortCat(null)}>Todas ({port.length})</button>
+                {usados.map((c) => <button key={c} className={portCat === c ? "on" : ""} onClick={() => setPortCat(c)}>{c} ({port.filter((x) => (x.categoria || "Sem categoria") === c).length})</button>)}</div>
+            )}
+            {port.length
+              ? <div className="port onerow">{vis.map((x, i) => <button key={i} onClick={() => app.verFoto(p, vis, i)} aria-label={`Ver foto ${i + 1}, ${x.categoria}`}><img src={x.url} alt={`${x.categoria} de ${p.nome}`} /><span className="ptag">{x.categoria}</span></button>)}</div>
+              : <p className="muted">{mine ? "Você ainda não adicionou fotos. Mostre seus trabalhos para atrair clientes." : "Este profissional ainda não publicou fotos."}</p>}
+          </div>
+
+          <div className="card"><h2 style={{ marginBottom: 8 }}>Serviços e preços</h2>
+            {semServ ? <p className="muted">{mine ? "Você ainda não cadastrou serviços." : "Nenhum serviço cadastrado ainda."}</p> : (
+              <div className="svclist">{p.servicos.map((sv) => {
+                const op = openSvc.has(sv.id); const ex = exigido(p, sv.preco);
+                return (
+                  <div key={sv.id} className={`svcbar ${op ? "open" : ""}`}>
+                    <div className="svchead">
+                      <button className="svcname" aria-expanded={op} onClick={() => { const n = new Set(openSvc); if (op) n.delete(sv.id); else n.add(sv.id); setOpenSvc(n); }}>
+                        <svg className="chev" width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg><span>{sv.nome}</span>
+                      </button>
+                      <span className="price">{brl(sv.preco)}</span>
+                      {mine
+                        ? <button className="btn sm primary icon" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: sv.id })} aria-label={`Agendar cliente em ${sv.nome}`} title="Agendar cliente"><Ico svg={CALPLUS} /></button>
+                        : <button className="btn sm primary" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: sv.id })}>Agendar</button>}
+                    </div>
+                    {op && <div className="svcdet"><span><b>Duração:</b> {sv.duracao} min</span>
+                      {p.pag_modo !== "nenhum"
+                        ? <span><b>{p.pag_modo === "integral" ? "Pagamento antecipado" : "Sinal para confirmar"}:</b> {brl(ex)}{p.pag_modo === "parcial" && ` (${p.pag_percentual}%), restante ${brl(sv.preco - ex)} no local`}</span>
+                        : <span><b>Pagamento:</b> no local, confirmação na hora</span>}
+                      <span><b>Remarcação:</b> {p.rem_permite ? `até ${p.rem_horas}h antes` : "não permitida pelo app"}</span></div>}
+                  </div>
+                );
+              })}</div>
+            )}
+          </div>
+        </div>
+
+        <aside className="stack">
+          {semServ ? (
+            <div className="card stack"><h3>Agenda</h3><p className="muted">{mine ? "Cadastre seu primeiro serviço para começar a receber agendamentos." : "Este profissional ainda não cadastrou serviços para agendamento."}</p>
+              {mine && <button className="btn primary" onClick={irServicos}>+ Adicionar serviço</button>}</div>
+          ) : (
+            <div className="card stack"><h3>{mine ? "Agendar um cliente" : "Escolha um dia"}</h3>
+              <label className="field"><span>Serviço</span>
+                <select value={svc.id} onChange={(e) => setSvcId(e.target.value)}>{p.servicos.map((x) => <option key={x.id} value={x.id}>{x.nome} · {x.duracao} min</option>)}</select></label>
+              <CalendarioMes month={mes} setMonth={setMes} sel={data} onSel={setData} minMonth={t.slice(0, 7)} maxMonth={maxMonth}
+                info={(ds) => { const open = isOpen(p, ds); const n = ds >= t && open ? slots(p, ds, svc.duracao, oc).length : 0; return { dis: ds < t || !open, livres: n, aberto: open }; }} />
+              <div className="field"><span>{data === t ? "Hoje" : fmtDate(data)}</span>
+                {free.length
+                  ? <div className="slots">{free.map((h) => <button key={h} className="slot" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: svc.id, data, hora: h })}>{h}</button>)}</div>
+                  : <p className="muted" style={{ fontSize: ".88rem" }}>{isOpen(p, data) ? "Sem horários livres neste dia." : "Fechado neste dia."} Escolha outro dia com ponto verde.</p>}
+              </div>
+              <p className="muted" style={{ fontSize: ".82rem" }}>{mine ? "Você pode agendar clientes do app ou pessoas sem cadastro." : pagTexto(p) + ". " + remTexto(p) + "."}</p>
+            </div>
+          )}
+          <div className="card stack"><h3>Horário de atendimento</h3>
+            <div className="hours">{ORDEM.map((d) => { const h = p.horarios[String(d)]; return [
+              <span key={"n" + d}>{DIAS_LONG[d]}</span>,
+              <span key={"h" + d} className={`c ${h?.ativo ? "" : "muted"}`}>{h?.ativo ? <>{h.inicio} – {h.fim}{h.pausaIni && h.pausaFim && <span className="muted"> (pausa {h.pausaIni}–{h.pausaFim})</span>}</> : "Fechado"}</span>,
+            ]; })}</div>
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+}

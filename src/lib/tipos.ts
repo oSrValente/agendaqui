@@ -1,0 +1,30 @@
+export type Dia = { ativo: boolean; inicio: string; fim: string; pausaIni: string; pausaFim: string };
+export type Horarios = Record<string, Dia>;
+export type PagModo = "nenhum" | "parcial" | "integral";
+export type Tema = "auto" | "claro" | "escuro";
+
+export type Servico = { id: string; fornecedor_id: string; nome: string; duracao: number; preco: number; ordem: number };
+export type Foto = { id: string; fornecedor_id: string; url: string; categoria: string; ordem: number };
+
+export type Fornecedor = {
+  id: string; dono_id: string; slug: string; nome: string; categoria: string; uf: string; cidade: string;
+  endereco: string; descricao: string; telefone: string; foto: string; capa: string; maps_link: string;
+  geo_lat: number | null; geo_lng: number | null; horarios: Horarios; bloqueios: string[];
+  pag_modo: PagModo; pag_percentual: number; pix: string; rem_permite: boolean; rem_horas: number; port_cats: string[];
+  servicos: Servico[]; portfolio: Foto[];
+};
+
+export type Perfil = {
+  id: string; nome: string; profissao: string; uf: string; cidade: string; telefone: string; email: string;
+  foto: string; tema: Tema; login: string;
+};
+export type PerfilPrivado = { id: string; cpf: string; nascimento: string | null };
+
+export type Status = "ativa" | "pendente" | "cancelada" | "expirada";
+export type Reserva = {
+  id: string; fornecedor_id: string; cliente_id: string | null; avulso_nome: string | null; avulso_tel: string | null;
+  servico_id: string | null; servico: string; duracao: number; preco: number; data: string; hora: string; status: Status;
+  exigido: number; pago: number; expira_em: string | null; cancelado_por: string | null; criado_em: string;
+  gcal_cliente: boolean; gcal_fornecedor: boolean;
+};
+export type Ocupado = { reserva_id: string; fornecedor_id: string; data: string; hora: string; duracao: number };

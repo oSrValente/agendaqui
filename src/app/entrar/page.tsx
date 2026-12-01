@@ -1,0 +1,175 @@
+"use client";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useApp } from "@/components/App";
+import { Carregando, Ico } from "@/components/ui";
+import { ALOGO, GLOGO } from "@/components/icones";
+import { rpc } from "@/lib/dados";
+import { today } from "@/lib/datas";
+import { buscaGoogle, cpfValido, digits, emailValido, mascaraCPF, msgErro } from "@/lib/formato";
+import { CATS, LOGIN_APPLE, LOGIN_GOOGLE, MAPSRE, UFN } from "@/lib/constantes";
+import { useCidades } from "@/lib/cidades";
+import { supa } from "@/lib/supabase/client";
+
+export default function Page() { return <Suspense fallback={<Carregando />}><Entrar /></Suspense>; }
+
+type Form = { tipo: "cliente" | "prof"; nome: string; prof: string; email: string; senha: string; tel: string; cpf: string; nasc: string; uf: string; cidade: string; neg: string; cat: string; end: string; maps: string };
+const vazio: Form = { tipo: "cliente", nome: "", prof: "", email: "", senha: "", tel: "", cpf: "", nasc: "", uf: "CE", cidade: "", neg: "", cat: CATS[0], end: "", maps: "" };
+
+function Entrar() {
+  const app = useApp(); const router = useRouter(); const sp = useSearchParams();
+  const completar = sp.get("completar") === "1";
+  const volta = sp.get("volta");
+  const [aba, setAba] = useState<"criar" | "entrar">(sp.get("aba") === "entrar" || sp.get("pronto") ? "entrar" : "criar");
+  const [metodo, setMetodo] = useState<null | "email">(completar ? "email" : null);
+  const [f, setF] = useState<Form>(vazio);
+  const [erros, setErros] = useState<string[]>(sp.get("erro") === "link" ? ["O link expirou ou já foi usado. Entre com e-mail e senha, ou peça outro link."] : []);
+  const [env, setEnv] = useState(false);
+  const [enviado, setEnviado] = useState<string | null>(null);
+  const entrou = useRef(false);
+  const cidades = useCidades();
+
+  // depois de entrar, vai para a agenda certa
+  useEffect(() => {
+    if (app.carregando || !app.uid) return;
+    if (!app.perfil) { if (!completar) router.replace("/entrar?completar=1"); return; }
+    if (completar || entrou.current || sp.get("pronto")) {
+      router.replace(volta && volta.startsWith("/") ? volta : app.fornecedor ? "/painel" : "/agenda");
+      if (entrou.current) app.toast("Bem-vindo(a), " + app.perfil.nome.split(" ")[0] + ".");
+      entrou.current = false;
+    }
+  }, [app.carregando, app.uid, app.perfil, app.fornecedor, completar, volta, router, sp, app]);
+
+  const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setF({ ...f, [k]: k === "cpf" ? mascaraCPF(e.target.value) : e.target.value });
+
+  async function social(p: "google" | "apple") {
+    const { error } = await supa().auth.signInWithOAuth({ provider: p, options: { redirectTo: location.origin + "/auth/callback?next=" + encodeURIComponent(volta || "/entrar?pronto=1") } });
+    if (error) setErros([msgErro(error)]);
+  }
+
+  function validar(): string[] {
+    const er: string[] = [];
+    if (!f.nome.trim() || f.nome.trim().split(/\s+/).length < 2) er.push("Informe o nome completo.");
+    if (!completar) {
+      if (!emailValido(f.email.trim())) er.push("Digite um e-mail válido.");
+      if (f.senha.length < 6) er.push("A senha precisa ter pelo menos 6 caracteres.");
+    }
+    if (digits(f.tel).length < 10 || digits(f.tel).length > 11) er.push("Digite o telefone com DDD.");
+    if (!cpfValido(f.cpf)) er.push("CPF inválido. Confira os números.");
+    if (!f.nasc) er.push("Informe a data de nascimento.");
+    if (!f.cidade) er.push("Escolha a sua cidade.");
+    if (f.tipo === "prof" && !f.neg.trim()) er.push("Informe o nome do negócio.");
+    if (f.tipo === "prof" && f.maps.trim() && !MAPSRE.test(f.maps.trim())) er.push("O link do Google Maps precisa começar com https://maps.app.goo.gl ou https://www.google.com/maps.");
+    return er;
+  }
+
+  async function criarConta() {
+    const er = validar(); if (er.length) { setErros(er); return; }
+    setEnv(true); setErros([]);
+    try {
+      const email = completar ? "" : f.email.trim().toLowerCase();
+      const cf = await rpc<string[]>("verificar_cadastro", { p_email: email, p_tel: f.tel, p_cpf: f.cpf });
+      if (cf.length) { setErros(cf); return; }
+      const meta = { tipo: f.tipo, nome: f.nome.trim(), profissao: f.prof.trim(), telefone: f.tel.trim(), cpf: digits(f.cpf), nascimento: f.nasc, uf: f.uf, cidade: f.cidade,
+        negocio: f.tipo === "prof" ? f.neg.trim() : "", categoria: f.cat, endereco: f.end.trim(), maps_link: f.maps.trim() };
+      if (completar) {
+        await rpc("completar_cadastro", { m: meta });
+        await app.recarregar();
+        return;
+      }
+      const { data, error } = await supa().auth.signUp({ email, password: f.senha, options: { data: meta, emailRedirectTo: location.origin + "/auth/callback?next=/entrar%3Fpronto%3D1" } });
+      if (error) throw error;
+      if (data.session) {
+        entrou.current = true; await app.recarregar();
+        app.toast("Conta criada. " + (f.tipo === "prof" ? "Agora complete seus serviços, horários e fotos." : "Agora é só buscar um profissional."));
+      } else setEnviado(email);
+    } catch (e) { setErros([msgErro(e)]); } finally { setEnv(false); }
+  }
+
+  async function entrar() {
+    const email = f.email.trim().toLowerCase();
+    if (!emailValido(email) || !f.senha) { setErros(["Digite o e-mail e a senha."]); return; }
+    setEnv(true); setErros([]);
+    const { error } = await supa().auth.signInWithPassword({ email, password: f.senha });
+    setEnv(false);
+    if (error) { setErros([msgErro(error)]); return; }
+    entrou.current = true; await app.recarregar();
+  }
+
+  async function esqueci() {
+    const email = f.email.trim().toLowerCase();
+    if (!emailValido(email)) { setErros(["Digite seu e-mail no campo acima e toque de novo em Esqueci minha senha."]); return; }
+    setEnv(true);
+    const { error } = await supa().auth.resetPasswordForEmail(email, { redirectTo: location.origin + "/auth/callback?next=/nova-senha" });
+    setEnv(false);
+    if (error) setErros([msgErro(error)]); else { setErros([]); setEnviado(email); }
+  }
+
+  const errBox = erros.length > 0 && <div className="errbox" role="alert">{erros.map((e) => <div key={e}>{e}</div>)}</div>;
+  const metodos = (verbo: string) => (
+    <div className="stack" style={{ gap: 8 }}>
+      <button className="btn auth google" onClick={() => social("google")} disabled={!LOGIN_GOOGLE}><Ico svg={GLOGO} />{verbo} com Google{!LOGIN_GOOGLE && <span className="soon">Em breve</span>}</button>
+      <button className="btn auth apple" onClick={() => social("apple")} disabled={!LOGIN_APPLE}><Ico svg={ALOGO} />{verbo} com Apple{!LOGIN_APPLE && <span className="soon">Em breve</span>}</button>
+      <button className="btn auth" onClick={() => { setMetodo("email"); setErros([]); }}>{aba === "criar" ? "Criar com e-mail e senha" : "Entrar com e-mail e senha"}</button>
+    </div>
+  );
+  const trocarAba = (a: "criar" | "entrar") => { setAba(a); setMetodo(null); setErros([]); setEnviado(null); };
+
+  if (app.carregando) return <Carregando />;
+  if (app.uid && app.perfil && !completar) return <Carregando texto="Abrindo sua agenda…" />;
+
+  let body: React.ReactNode;
+  if (enviado) {
+    body = <><h2>Confira seu e-mail</h2>
+      <div className="okbox">Enviamos um link para <b>{enviado}</b>. Abra o e-mail e toque no link para {aba === "criar" ? "confirmar sua conta" : "criar uma nova senha"}.</div>
+      <p className="muted" style={{ fontSize: ".85rem" }}>Não chegou? Veja a caixa de spam ou promoções.</p>
+      <button className="btn" onClick={() => trocarAba("entrar")}>Voltar para Entrar</button></>;
+  } else if (aba === "criar" || completar) {
+    if (!metodo) body = <><h2>Criar sua conta</h2><p className="muted">Escolha como quer entrar. Cada conta fica ligada a um único e-mail, um telefone e um CPF.</p>{metodos("Continuar")}</>;
+    else body = <>
+      <div className="secthead"><h2>Complete seu cadastro</h2>{!completar && <button className="btn sm" onClick={() => setMetodo(null)}>Trocar forma de acesso</button>}</div>
+      {completar && app.email && <p className="muted" style={{ fontSize: ".88rem" }}>Conta: <b>{app.email}</b></p>}
+      <div className="field"><span>Você é</span><div className="seg">
+        <label className={f.tipo !== "prof" ? "on" : ""}><input type="radio" name="au-tipo" checked={f.tipo !== "prof"} onChange={() => setF({ ...f, tipo: "cliente" })} />Cliente</label>
+        <label className={f.tipo === "prof" ? "on" : ""}><input type="radio" name="au-tipo" checked={f.tipo === "prof"} onChange={() => setF({ ...f, tipo: "prof" })} />Profissional ou empresa</label></div></div>
+      <div className="split"><label className="field"><span>Nome completo</span><input value={f.nome} onChange={set("nome")} autoComplete="name" /></label>
+        <label className="field"><span>Profissão</span><input value={f.prof} onChange={set("prof")} placeholder="Ex.: Professora" /></label></div>
+      {!completar && <div className="split"><label className="field"><span>E-mail</span><input type="email" value={f.email} onChange={set("email")} autoComplete="email" /></label>
+        <label className="field"><span>Senha (mínimo 6)</span><input type="password" value={f.senha} onChange={set("senha")} autoComplete="new-password" /></label></div>}
+      <div className="split"><label className="field"><span>Telefone celular</span><input inputMode="tel" value={f.tel} onChange={set("tel")} placeholder="(85) 9 0000-0000" /></label>
+        <label className="field"><span>CPF</span><input inputMode="numeric" value={f.cpf} onChange={set("cpf")} placeholder="000.000.000-00" /></label></div>
+      <div className="split"><label className="field"><span>Data de nascimento</span><input type="date" max={today()} value={f.nasc} onChange={set("nasc")} /></label>
+        <div className="split"><label className="field"><span>Estado</span><select value={f.uf} onChange={(e) => setF({ ...f, uf: e.target.value, cidade: "" })}>{Object.keys(UFN).map((u) => <option key={u} value={u}>{u} · {UFN[u]}</option>)}</select></label>
+          <label className="field"><span>Cidade</span><select value={f.cidade} onChange={set("cidade")}><option value="">Escolha a cidade</option>{(cidades?.[f.uf] || []).map((c) => <option key={c}>{c}</option>)}</select></label></div></div>
+      {f.tipo === "prof" && <>
+        <div className="split"><label className="field"><span>Nome do negócio</span><input value={f.neg} onChange={set("neg")} /></label>
+          <label className="field"><span>Tipo de serviço</span><select value={f.cat} onChange={set("cat")}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></label></div>
+        <label className="field"><span>Endereço de atendimento</span><input value={f.end} onChange={set("end")} /></label>
+        <div className="card stack" style={{ background: "var(--surface-2)", border: 0, padding: 12 }}><b>Localizar no Google</b>
+          <p className="muted" style={{ fontSize: ".85rem" }}>Procure seu negócio no Google Maps. Se ele aparecer, toque em Compartilhar, copie o link e cole abaixo. Assim o botão Como chegar leva ao ponto exato.</p>
+          <div className="row"><a className="btn" href={buscaGoogle(f.neg, f.end, f.cidade, f.uf)} target="_blank" rel="noopener"><Ico svg={GLOGO} />Localizar no Google</a></div>
+          <label className="field"><span>Link do Google Maps (opcional)</span><input type="url" value={f.maps} onChange={set("maps")} placeholder="https://maps.app.goo.gl/..." /></label></div>
+      </>}
+      {errBox}
+      <button className="btn primary" onClick={criarConta} disabled={env}>{env ? "Criando…" : completar ? "Concluir cadastro" : "Criar conta"}</button>
+      <p className="muted" style={{ fontSize: ".8rem" }}>Seus dados ficam protegidos. O CPF não aparece para os profissionais.</p>
+    </>;
+  } else {
+    if (!metodo) body = <><h2>Entrar</h2>{metodos("Entrar")}</>;
+    else body = <>
+      <div className="secthead"><h2>Entrar com e-mail</h2><button className="btn sm" onClick={() => setMetodo(null)}>Voltar</button></div>
+      <label className="field"><span>E-mail</span><input type="email" value={f.email} onChange={set("email")} autoComplete="email" /></label>
+      <label className="field"><span>Senha</span><input type="password" value={f.senha} onChange={set("senha")} autoComplete="current-password" onKeyDown={(e) => { if (e.key === "Enter") entrar(); }} /></label>
+      {errBox}
+      <button className="btn primary" onClick={entrar} disabled={env}>{env ? "Entrando…" : "Entrar"}</button>
+      <button className="linkbtn" onClick={esqueci} disabled={env}>Esqueci minha senha</button>
+    </>;
+  }
+  return (
+    <div className="authwrap">
+      {!completar && <div className="tabs"><button className={aba === "criar" ? "on" : ""} onClick={() => trocarAba("criar")}>Criar conta</button><button className={aba === "entrar" ? "on" : ""} onClick={() => trocarAba("entrar")}>Entrar</button></div>}
+      <div className="card stack">{body}</div>
+    </div>
+  );
+}

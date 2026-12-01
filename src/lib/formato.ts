@@ -1,0 +1,31 @@
+import { COLORS } from "./constantes";
+
+export const brl = (v: number | string) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+export const digits = (s?: string | null) => String(s || "").replace(/\D/g, "");
+export function cpfValido(v: string) {
+  const c = digits(v); if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false;
+  for (const n of [9, 10]) { let s = 0; for (let i = 0; i < n; i++) s += Number(c[i]) * (n + 1 - i); let d = (s * 10) % 11; if (d === 10) d = 0; if (d !== Number(c[n])) return false; }
+  return true;
+}
+export const fmtCPF = (v?: string | null) => { const c = digits(v); return c.length === 11 ? c.slice(0, 3) + "." + c.slice(3, 6) + "." + c.slice(6, 9) + "-" + c.slice(9) : v || ""; };
+export const mascaraCPF = (v: string) => digits(v).slice(0, 11).replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d{1,2})$/, ".$1-$2");
+export const colorOf = (id: string) => COLORS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+export const initials = (n: string) => n.split(/\s+/).filter((w) => w.length > 2 || /^[A-Z]/.test(w)).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+export const waUrl = (tel: string, msg?: string) => { let d = digits(tel); if (d.length <= 11) d = "55" + d; return "https://wa.me/" + d + (msg ? "?text=" + encodeURIComponent(msg) : ""); };
+export const emailValido = (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+export const buscaGoogle = (nome?: string, end?: string, cidade?: string, uf?: string) =>
+  "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([nome, end, cidade, uf].filter(Boolean).join(", "));
+/** traduz mensagens de erro do banco/login para algo legível */
+export function msgErro(e: unknown): string {
+  const m = (e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e || "")).trim();
+  if (/Invalid login credentials/i.test(m)) return "E-mail ou senha incorretos.";
+  if (/Email not confirmed/i.test(m)) return "Confirme seu e-mail pelo link que enviamos antes de entrar.";
+  if (/User already registered/i.test(m)) return "Este e-mail já está ligado a outra conta. Use a aba Entrar.";
+  if (/rate limit|too many/i.test(m)) return "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
+  if (/Password should be/i.test(m)) return "A senha precisa ter pelo menos 6 caracteres.";
+  if (/Failed to fetch|NetworkError/i.test(m)) return "Sem conexão com o servidor. Confira sua internet.";
+  if (/duplicate key.*telefone/i.test(m)) return "Este telefone já está ligado a outra conta.";
+  if (/duplicate key.*cpf/i.test(m)) return "Este CPF já está ligado a outra conta.";
+  if (/Database error saving new user/i.test(m)) return "Não foi possível criar a conta. Confira os dados e tente de novo.";
+  return m || "Algo deu errado. Tente de novo.";
+}

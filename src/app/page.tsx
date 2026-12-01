@@ -1,0 +1,95 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useApp } from "@/components/App";
+import { Avatar, Carregando } from "@/components/ui";
+import { buscarFornecedores, ocupados as buscarOcupados } from "@/lib/dados";
+import { addDays, fmtDate, today } from "@/lib/datas";
+import { brl, msgErro } from "@/lib/formato";
+import { coverStyle, inPeriod, nextFree, servicoMaisCurto, slots } from "@/lib/regras";
+import { CATS, UFN } from "@/lib/constantes";
+import { useCidades } from "@/lib/cidades";
+import type { Fornecedor, Ocupado } from "@/lib/tipos";
+
+export default function Busca() {
+  const app = useApp();
+  const cidades = useCidades();
+  const [q, setQ] = useState(""); const [uf, setUf] = useState(""); const [cidade, setCidade] = useState("");
+  const [cat, setCat] = useState(""); const [data, setData] = useState(""); const [periodo, setPeriodo] = useState("");
+  const [lista, setLista] = useState<Fornecedor[] | null>(null);
+  const [oc, setOc] = useState<Ocupado[]>([]);
+
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const fs = await buscarFornecedores({ uf, cidade, cat });
+        const o = await buscarOcupados(fs.map((f) => f.id), today(), addDays(today(), 60));
+        if (vivo) { setLista(fs); setOc(o); }
+      } catch (e) { if (vivo) { setLista([]); app.toast(msgErro(e)); } }
+    })();
+    return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uf, cidade, cat, app.versao]);
+
+  const cards = useMemo(() => {
+    if (!lista) return null;
+    const qq = q.trim().toLowerCase();
+    const out: React.ReactNode[] = [];
+    for (const p of lista.filter((p) => !qq || p.nome.toLowerCase().includes(qq) || p.categoria.toLowerCase().includes(qq) || p.servicos.some((s) => s.nome.toLowerCase().includes(qq)))) {
+      const head = (
+        <><div className="pcover" style={coverStyle(p)} /><div className="head"><Avatar id={p.id} nome={p.nome} foto={p.foto} />
+          <div className="meta"><h3><Link href={`/f/${p.slug}`}>{p.nome}</Link></h3>
+            <div className="row" style={{ gap: 6, marginTop: 4 }}><span className="chip cat">{p.categoria}</span><span className="muted" style={{ fontSize: ".85rem" }}>{p.cidade} · {p.uf}</span></div></div></div></>
+      );
+      const svc = (qq && p.servicos.find((s) => s.nome.toLowerCase().includes(qq))) || servicoMaisCurto(p);
+      if (!svc) {
+        if (data || periodo) continue;
+        out.push(<article key={p.id} className="card pcard">{head}<p className="muted" style={{ fontSize: ".9rem" }}>Ainda não cadastrou serviços para agendamento.</p><div className="foot"><span /><Link className="btn sm" href={`/f/${p.slug}`}>Ver perfil</Link></div></article>);
+        continue;
+      }
+      let date: string | null, times: string[];
+      if (data) { date = data; times = slots(p, data, svc.duracao, oc).filter((t) => inPeriod(t, periodo)); }
+      else { const n = nextFree(p, svc.duracao, oc, periodo); date = n && n.date; times = n ? n.times : []; }
+      if ((data || periodo) && !times.length) continue;
+      const from = Math.min(...p.servicos.map((s) => s.preco));
+      out.push(
+        <article key={p.id} className="card pcard">{head}
+          <p className="muted" style={{ fontSize: ".9rem" }}>{p.descricao}</p>
+          <div><div className="label" style={{ marginBottom: 6 }}>{times.length ? `Livre ${date === today() ? "hoje" : fmtDate(date!)} · ${svc.nome}` : "Sem horários livres no momento"}</div>
+            <div className="slots">{times.slice(0, 6).map((t) => <button key={t} className="slot" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: svc.id, data: date!, hora: t })}>{t}</button>)}
+              {times.length > 6 && <Link className="slot" style={{ textDecoration: "none" }} href={`/f/${p.slug}`}>+{times.length - 6}</Link>}</div></div>
+          <div className="foot"><span className="muted" style={{ fontSize: ".85rem" }}>a partir de <b className="price" style={{ color: "var(--ink)" }}>{brl(from)}</b></span>
+            <span className="row" style={{ gap: 6 }}><Link className="btn sm" href={`/f/${p.slug}`}>Ver perfil</Link>
+              <button className="btn sm primary" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: svc.id, data: times.length ? date! : undefined })}>Agendar</button></span></div>
+        </article>
+      );
+    }
+    return out;
+  }, [lista, oc, q, data, periodo, app]);
+
+  const anyFilter = q || uf || cidade || cat || data || periodo;
+  return (
+    <>
+      <section className="hero">
+        <div><div className="label">Agendamento online</div><h1 style={{ marginTop: 6 }}>Encontre um profissional e marque seu horário</h1></div>
+        <p className="lead">Pesquise por estado, cidade, tipo de serviço e horário livre. Escolha o horário e pronto, a reserva aparece na sua agenda e na do fornecedor.</p>
+        <form className="search" onSubmit={(e) => e.preventDefault()}>
+          <label className="field q"><span>Serviço ou profissional</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ex.: corte, fisioterapia, banho" /></label>
+          <label className="field"><span>Tipo de serviço</span><select value={cat} onChange={(e) => setCat(e.target.value)}><option value="">Todos</option>{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label className="field"><span>Estado</span><select value={uf} onChange={(e) => { setUf(e.target.value); setCidade(""); }}><option value="">Todos</option>{Object.keys(UFN).map((u) => <option key={u} value={u}>{u} · {UFN[u]}</option>)}</select></label>
+          <label className="field"><span>Cidade</span><select value={cidade} disabled={!uf} onChange={(e) => setCidade(e.target.value)}><option value="">{uf ? "Todas" : "Escolha o estado"}</option>{uf && (cidades?.[uf] || []).map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label className="field"><span>Dia</span><input type="date" min={today()} value={data} onChange={(e) => setData(e.target.value)} /></label>
+          <label className="field"><span>Horário</span><select value={periodo} onChange={(e) => setPeriodo(e.target.value)}><option value="">Qualquer</option><option value="manha">Manhã (até 12h)</option><option value="tarde">Tarde (12h às 18h)</option><option value="noite">Noite (após 18h)</option></select></label>
+        </form>
+      </section>
+      {!cards ? <Carregando /> : <>
+        <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
+          <h2>{cards.length} {cards.length === 1 ? "fornecedor encontrado" : "fornecedores encontrados"}</h2>
+          {anyFilter && <button className="btn sm" onClick={() => { setQ(""); setUf(""); setCidade(""); setCat(""); setData(""); setPeriodo(""); }}>Limpar filtros</button>}
+        </div>
+        {cards.length ? <div className="results">{cards}</div> : <div className="empty">Nenhum fornecedor com esses filtros. Tente outro dia ou horário, ou limpe os filtros.</div>}
+      </>}
+    </>
+  );
+}

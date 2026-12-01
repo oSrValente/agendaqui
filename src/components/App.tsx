@@ -1,0 +1,164 @@
+"use client";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { supa } from "@/lib/supabase/client";
+import type { Fornecedor, Perfil, PerfilPrivado, Reserva, Tema } from "@/lib/tipos";
+import { fornecedorPorId } from "@/lib/dados";
+import { msgErro } from "@/lib/formato";
+import { ModalAgendar, type AgendarOpts } from "./ModalAgendar";
+import { ModalPagar } from "./ModalPagar";
+import { Lightbox } from "./Lightbox";
+
+type Sessao = {
+  carregando: boolean;
+  uid: string | null;
+  email: string | null;
+  perfil: Perfil | null;
+  privado: PerfilPrivado | null;
+  fornecedor: Fornecedor | null;
+  /** entrou (ex.: com Google) mas ainda não tem perfil */
+  precisaCompletar: boolean;
+};
+
+type Ctx = Sessao & {
+  modo: "cliente" | "fornecedor";
+  modoCliente: boolean;
+  setModo: (m: "cliente" | "fornecedor") => void;
+  tema: Tema;
+  setTema: (t: Tema) => void;
+  versao: number;
+  tick: number;
+  recarregar: () => Promise<void>;
+  toast: (m: string) => void;
+  aviso: (titulo: string, texto: string) => void;
+  agendar: (o: AgendarOpts) => void;
+  pagar: (r: Reserva, f?: Fornecedor) => void;
+  verFoto: (f: Fornecedor, fotos: { url: string; categoria: string }[], i: number) => void;
+  sair: () => Promise<void>;
+};
+
+const AppCtx = createContext<Ctx | null>(null);
+export const useApp = () => useContext(AppCtx)!;
+
+function aplicarTema(t: Tema) {
+  const r = document.documentElement;
+  if (t === "claro") r.setAttribute("data-theme", "light");
+  else if (t === "escuro") r.setAttribute("data-theme", "dark");
+  else r.removeAttribute("data-theme");
+}
+const ler = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const gravar = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } };
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
+  const [s, setS] = useState<Sessao>({ carregando: true, uid: null, email: null, perfil: null, privado: null, fornecedor: null, precisaCompletar: false });
+  const [modo, setModoSt] = useState<"cliente" | "fornecedor">("fornecedor");
+  const [temaVisitante, setTemaVisitante] = useState<Tema>("claro");
+  const [versao, setVersao] = useState(0);
+  const [tick, setTick] = useState(0);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [avisoSt, setAviso] = useState<{ titulo: string; texto: string } | null>(null);
+  const [agendarSt, setAgendar] = useState<AgendarOpts | null>(null);
+  const [pagarSt, setPagar] = useState<{ r: Reserva; f: Fornecedor } | null>(null);
+  const [fotoSt, setFoto] = useState<{ f: Fornecedor; fotos: { url: string; categoria: string }[]; i: number } | null>(null);
+  const toastT = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const toast = useCallback((m: string) => {
+    setToastMsg(m); if (toastT.current) clearTimeout(toastT.current);
+    toastT.current = setTimeout(() => setToastMsg(null), 3500);
+  }, []);
+  const aviso = useCallback((titulo: string, texto: string) => { setToastMsg(null); setAviso({ titulo, texto }); }, []);
+
+  const carregar = useCallback(async () => {
+    const { data: { user } } = await supa().auth.getUser();
+    if (!user) { setS({ carregando: false, uid: null, email: null, perfil: null, privado: null, fornecedor: null, precisaCompletar: false }); return; }
+    const [p, pv, f] = await Promise.all([
+      supa().from("perfis").select("*").eq("id", user.id).maybeSingle(),
+      supa().from("perfis_privados").select("*").eq("id", user.id).maybeSingle(),
+      supa().from("fornecedores").select("id").eq("dono_id", user.id).maybeSingle(),
+    ]);
+    const forn = f.data ? await fornecedorPorId(f.data.id) : null;
+    setS({ carregando: false, uid: user.id, email: user.email || null, perfil: (p.data as Perfil) || null, privado: (pv.data as PerfilPrivado) || null, fornecedor: forn, precisaCompletar: !p.data });
+  }, []);
+
+  useEffect(() => {
+    const m = ler("modo"); if (m === "cliente" || m === "fornecedor") setModoSt(m);
+    const t = ler("tema"); if (t === "auto" || t === "claro" || t === "escuro") setTemaVisitante(t);
+    carregar();
+    const { data: sub } = supa().auth.onAuthStateChange((ev: string) => { if (ev === "SIGNED_IN" || ev === "SIGNED_OUT" || ev === "USER_UPDATED") carregar(); });
+    const iv = setInterval(() => setTick((x) => x + 1), 30000);
+    return () => { sub.subscription.unsubscribe(); clearInterval(iv); };
+  }, [carregar]);
+
+  const tema: Tema = s.perfil?.tema || temaVisitante;
+  useEffect(() => { aplicarTema(tema); }, [tema]);
+
+  const setTema = useCallback(async (t: Tema) => {
+    aplicarTema(t); gravar("tema", t); setTemaVisitante(t);
+    if (s.perfil) {
+      setS((x) => (x.perfil ? { ...x, perfil: { ...x.perfil, tema: t } } : x));
+      const { error } = await supa().from("perfis").update({ tema: t }).eq("id", s.perfil.id);
+      if (error) toast(msgErro(error));
+    }
+    toast(t === "auto" ? "Tema automático, igual ao do seu aparelho." : t === "claro" ? "Tema claro." : "Tema escuro.");
+  }, [s.perfil, toast]);
+
+  const setModo = useCallback((m: "cliente" | "fornecedor") => { setModoSt(m); gravar("modo", m); }, []);
+  const recarregar = useCallback(async () => { await carregar(); setVersao((v) => v + 1); }, [carregar]);
+
+  const agendar = useCallback((o: AgendarOpts) => {
+    if (!s.uid) {
+      toast("Entre ou crie uma conta para agendar.");
+      router.push("/entrar?volta=" + encodeURIComponent(location.pathname + location.search));
+      return;
+    }
+    if (s.precisaCompletar) { router.push("/entrar?completar=1"); return; }
+    setFoto(null); setPagar(null); setAgendar(o);
+  }, [s.uid, s.precisaCompletar, router, toast]);
+
+  const pagar = useCallback(async (r: Reserva, f?: Fornecedor) => {
+    const forn = f || (await fornecedorPorId(r.fornecedor_id));
+    if (forn) { setAgendar(null); setPagar({ r, f: forn }); }
+  }, []);
+
+  const sair = useCallback(async () => {
+    await supa().auth.signOut();
+    router.push("/");
+    toast("Você saiu da sua conta.");
+  }, [router, toast]);
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (avisoSt) { setAviso(null); return; }
+      setAgendar(null); setPagar(null); setFoto(null);
+    };
+    document.addEventListener("keydown", k);
+    return () => document.removeEventListener("keydown", k);
+  }, [avisoSt]);
+
+  const modoCliente = !s.fornecedor || modo === "cliente";
+  const valor = useMemo<Ctx>(() => ({
+    ...s, modo, modoCliente, setModo, tema, setTema, versao, tick, recarregar, toast, aviso, agendar,
+    pagar, verFoto: (f, fotos, i) => setFoto({ f, fotos, i }), sair,
+  }), [s, modo, modoCliente, setModo, tema, setTema, versao, tick, recarregar, toast, aviso, agendar, pagar, sair]);
+
+  return (
+    <AppCtx.Provider value={valor}>
+      {children}
+      {agendarSt && <ModalAgendar opts={agendarSt} fechar={() => setAgendar(null)} abrirPagamento={(r, f) => { setAgendar(null); setPagar({ r, f }); }} />}
+      {pagarSt && <ModalPagar r={pagarSt.r} f={pagarSt.f} fechar={() => setPagar(null)} />}
+      {fotoSt && <Lightbox {...fotoSt} setI={(i) => setFoto({ ...fotoSt, i })} fechar={() => setFoto(null)} />}
+      {avisoSt && (
+        <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) setAviso(null); }}>
+          <div className="modal aviso" role="alertdialog" aria-modal="true" aria-labelledby="avTitle" aria-describedby="avText">
+            <div className="avok" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
+            <h2 id="avTitle">{avisoSt.titulo}</h2><p id="avText">{avisoSt.texto}</p>
+            <button className="btn primary" autoFocus onClick={() => setAviso(null)}>OK</button>
+          </div>
+        </div>
+      )}
+      {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+    </AppCtx.Provider>
+  );
+}

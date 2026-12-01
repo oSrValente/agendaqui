@@ -1,0 +1,97 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { useApp } from "./App";
+import { Avatar, Ico, WaBtn, fmtDiaCurto } from "./ui";
+import { GCAL } from "./icones";
+import { rpc } from "@/lib/dados";
+import { fmtDate, hhmm, toHM, toMin } from "@/lib/datas";
+import { brl, msgErro } from "@/lib/formato";
+import { isPast, mapsUrl, podeRemarcar, statusReal, vivo } from "@/lib/regras";
+import { PRAZO_MIN } from "@/lib/constantes";
+import type { Fornecedor, Perfil, Reserva } from "@/lib/tipos";
+
+/** reserva em forma de barra que expande */
+export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "fornecedor"; f?: Fornecedor; cli?: Perfil }) {
+  const app = useApp();
+  const [open, setOpen] = useState(false);
+  const [confCancel, setConfCancel] = useState(false);
+  const [env, setEnv] = useState(false);
+  if (!f) return null;
+  const past = isPast(b), st = statusReal(b);
+  const cancel = st === "cancelada", expir = st === "expirada", pend = st === "pendente";
+  const status = cancel ? <span className="chip bad">Cancelada</span> : expir ? <span className="chip bad">Expirada</span> : pend && !past ? <span className="chip warn">Aguardando pagamento</span> : past ? <span className="chip">Concluída</span> : <span className="chip ok">Confirmada</span>;
+  const nomeCli = cli?.nome || b.avulso_nome || "Cliente";
+  const tel = cli?.telefone || b.avulso_tel || "";
+  const nome = ctx === "cliente" ? f.nome : nomeCli;
+  const dot = cancel || expir ? "bad" : pend && !past ? "warn" : past ? "done" : "ok";
+  const aberto = open || confCancel;
+  const gcal = b.status === "ativa" && !past && (ctx === "cliente" ? b.gcal_cliente : b.gcal_fornecedor);
+
+  const exp = b.expira_em ? new Date(b.expira_em).getTime() : 0;
+  let payLine: React.ReactNode = null;
+  if (expir) payLine = <div className="muted" style={{ fontSize: ".82rem" }}>O pagamento não foi feito em {PRAZO_MIN} minutos e o horário foi liberado.</div>;
+  else if (b.exigido > 0) {
+    if (b.pago >= b.exigido) payLine = <div className="muted" style={{ fontSize: ".82rem" }}>Pago antecipado: {brl(b.pago)}{b.pago < b.preco && ` · restante ${brl(b.preco - b.pago)} no local`}</div>;
+    else if (!cancel) { const falta = Math.max(0, Math.ceil((exp - Date.now()) / 60000)); payLine = <div style={{ fontSize: ".82rem", color: "var(--slot-ink)" }}>{b.exigido < b.preco ? "Sinal" : "Pagamento"} de {brl(b.exigido)} pendente · pague até <b>{hhmm(exp)}</b> (faltam {falta} min), senão o horário é liberado</div>; }
+  }
+
+  async function acao(nomeRpc: string, msg: string) {
+    setEnv(true);
+    try { await rpc(nomeRpc, { p_reserva: b.id }); setConfCancel(false); await app.recarregar(); app.toast(msg); }
+    catch (e) { app.toast(msgErro(e)); await app.recarregar(); }
+    finally { setEnv(false); }
+  }
+
+  const waMsg = ctx === "cliente"
+    ? `Olá! Tenho um horário marcado: ${b.servico}, ${fmtDate(b.data)} às ${b.hora}.`
+    : `Olá, ${nomeCli.split(" ")[0]}! Aqui é ${f.nome}, sobre seu horário de ${b.servico} em ${fmtDate(b.data)} às ${b.hora}.`;
+  const wa = <WaBtn tel={ctx === "cliente" ? f.telefone : tel} msg={waMsg} />;
+
+  let actions: React.ReactNode = null; let remMsg: string | undefined;
+  if (vivo(b) && !past) {
+    if (confCancel) {
+      actions = <><span className="muted" style={{ fontSize: ".85rem" }}>Cancelar esta reserva?</span>
+        <button className="btn sm danger solid" disabled={env} onClick={() => acao("cancelar_reserva", "Reserva cancelada. O horário voltou a ficar livre.")}>Sim, cancelar</button>
+        <button className="btn sm" onClick={() => setConfCancel(false)}>Não</button></>;
+    } else {
+      const pr = ctx === "cliente" ? podeRemarcar(b, f) : { ok: true };
+      if (!pr.ok) remMsg = pr.msg;
+      actions = <>
+        {pend && ctx === "cliente" && <button className="btn sm primary" onClick={() => app.pagar(b, f)}>Pagar {brl(b.exigido)}</button>}
+        {pend && ctx === "fornecedor" && <button className="btn sm primary" disabled={env} onClick={() => acao("confirmar_pagamento", "Pagamento registrado e reserva confirmada.")}>Confirmar pagamento recebido</button>}
+        {pr.ok && <button className="btn sm" onClick={() => app.agendar({ fornecedorId: f.id, reservaId: b.id })}>Remarcar</button>}
+        <button className="btn sm danger" onClick={() => setConfCancel(true)}>Cancelar</button>
+        {ctx === "cliente" && <a className="btn sm" href={mapsUrl(f)} target="_blank" rel="noopener">Como chegar</a>}
+        {wa}
+      </>;
+    }
+  } else if (ctx === "cliente") {
+    actions = <><button className="btn sm" onClick={() => app.agendar({ fornecedorId: f.id, servicoId: b.servico_id || undefined })}>Agendar de novo</button>{wa}</>;
+  }
+
+  const who = ctx === "cliente"
+    ? <Link href={`/f/${f.slug}`}>{f.nome}</Link>
+    : <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>{cli && <Avatar id={cli.id} nome={cli.nome} foto={cli.foto} size={24} round />}
+        <span><b>{nomeCli}</b>{cli?.profissao && <span className="muted"> · {cli.profissao}</span>}{!cli && b.avulso_nome && <> <span className="chip">Sem cadastro</span></>}{tel && <span className="muted"> · {tel}</span>}</span></span>;
+
+  return (
+    <div className={`ticket ${cancel || expir ? "cancel" : ""} ${aberto ? "open" : ""}`}>
+      <button className="tbar" onClick={() => { setOpen(!aberto); setConfCancel(false); }} aria-expanded={aberto} aria-label={`${fmtDate(b.data)}, ${b.hora}, ${nome}`}>
+        <span className={`tdot ${dot}`} /><span className="tday">{fmtDiaCurto(b.data)}</span><span className="twho">{nome}</span>
+        <span className="ttime">{gcal && <span className="gcal" title="Na sua Google Agenda"><Ico svg={GCAL} /></span>}{b.hora}</span>
+        <svg className="chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </button>
+      {aberto && (
+        <div className="tdetail">
+          <div className="row" style={{ justifyContent: "space-between" }}><span className="time">{b.hora} – {toHM(toMin(b.hora) + b.duracao)}</span>{status}</div>
+          <div>{b.servico} · <span className="price">{brl(b.preco)}</span></div>
+          {payLine}
+          {remMsg && <div className="muted" style={{ fontSize: ".8rem" }}>{remMsg}</div>}
+          <div style={{ fontSize: ".9rem" }}>{who}</div>
+          {actions && <div className="row" style={{ gap: 6, marginTop: 2 }}>{actions}</div>}
+        </div>
+      )}
+    </div>
+  );
+}

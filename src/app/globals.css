@@ -412,3 +412,24 @@ a.pcover{display:block;cursor:pointer}
 .pcard .head .avlink{display:inline-flex;flex:none;text-decoration:none}
 .blrow{gap:8px}
 .blrow input[type=date]{width:auto;flex:1 1 150px}
+/* clientes: barra que expande */
+.clist{gap:8px}
+.cbar{padding:0}
+.cbar>summary{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;list-style:none}
+.cbar>summary::-webkit-details-marker{display:none}
+.cbar>summary .chev{flex:none;color:var(--muted);transition:transform .15s}
+.cbar[open]>summary .chev{transform:rotate(90deg)}
+.cbar .cnome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cbar .cdet{display:grid;gap:10px;padding:0 14px 14px}
+/* agendamento: textos mais juntos e nada cortado no celular */
+.modal{gap:10px}
+.modal .field{gap:4px;min-width:0}
+.modal select{max-width:100%;min-width:0;text-overflow:ellipsis}
+.modal .extra{gap:8px}
+.ticket .body{gap:3px;line-height:1.35}
+@media (max-width:520px){
+  .modal{padding:16px}
+  .modal .svcqtd{flex-wrap:wrap !important}
+  .modal .svcqtd select{flex:1 1 100% !important}
+  .modal .extra{flex-wrap:wrap !important}
+}

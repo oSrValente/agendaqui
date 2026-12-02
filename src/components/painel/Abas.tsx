@@ -66,17 +66,20 @@ function AbaClientes({ p, rs, clis, vinc }: { p: Fornecedor; rs: Reserva[]; clis
     <div className="secthead" style={{ marginBottom: 12 }}><h2>Meus clientes <span className="muted" style={{ fontWeight: 400, fontSize: "1rem" }}>({all.length})</span></h2>
       <input type="search" placeholder="Buscar por nome ou telefone" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 280 }} /></div>
     {list.length ? <div className="clist">{list.map((r) => (
-      <div key={r.key} className="card crow">
-        <div className="row" style={{ flexWrap: "nowrap", minWidth: 0 }}>
-          {r.c ? <Avatar id={r.c.id} nome={r.c.nome} foto={r.c.foto} size={44} round /> : <div className="avatar round" style={{ background: "var(--surface-2)", color: "var(--muted)", width: 44, height: 44, fontSize: 15 }}>{initials(r.nome)}</div>}
-          <div style={{ minWidth: 0 }}><b>{r.nome}</b> {!r.c && <span className="chip">Sem cadastro</span>}
-            <div className="muted" style={{ fontSize: ".85rem" }}>{[r.c?.profissao, r.tel, r.c?.cidade ? r.c.cidade + "/" + r.c.uf : ""].filter(Boolean).join(" · ")}</div></div>
+      <details key={r.key} className="card cbar">
+        <summary>
+          <svg className="chev" width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          {r.c ? <Avatar id={r.c.id} nome={r.c.nome} foto={r.c.foto} size={32} round /> : <div className="avatar round" style={{ background: "var(--surface-2)", color: "var(--muted)", width: 32, height: 32, fontSize: 12 }}>{initials(r.nome)}</div>}
+          <b className="cnome">{r.nome}</b>
+          <button className="btn sm primary" onClick={(e) => { e.preventDefault(); app.agendar(r.c ? { fornecedorId: p.id, clienteId: r.c.id } : { fornecedorId: p.id, avulso: { nome: r.nome, telefone: r.tel } }); }}>Agendar</button>
+        </summary>
+        <div className="cdet">
+          <div className="muted" style={{ fontSize: ".85rem" }}>{!r.c && <span className="chip" style={{ marginRight: 6 }}>Sem cadastro</span>}{[r.c?.profissao, r.tel, r.c?.cidade ? r.c.cidade + "/" + r.c.uf : ""].filter(Boolean).join(" · ")}</div>
+          <div className="cstats"><span><small>Atendimentos</small><b>{r.feitos}</b></span><span><small>Último</small><b>{r.ultimo ? fmtBR(r.ultimo) : "—"}</b></span>
+            <span><small>Próximo</small><b>{r.proximo ? fmtDate(r.proximo.data) + ", " + r.proximo.hora : "—"}</b></span><span><small>Total gasto</small><b className="price">{brl(r.gasto)}</b></span></div>
+          <div className="row" style={{ gap: 6 }}><WaBtn tel={r.tel} msg={`Olá, ${r.nome.split(" ")[0]}! Aqui é ${p.nome}.`} /></div>
         </div>
-        <div className="cstats"><span><small>Atendimentos</small><b>{r.feitos}</b></span><span><small>Último</small><b>{r.ultimo ? fmtBR(r.ultimo) : "—"}</b></span>
-          <span><small>Próximo</small><b>{r.proximo ? fmtDate(r.proximo.data) + ", " + r.proximo.hora : "—"}</b></span><span><small>Total gasto</small><b className="price">{brl(r.gasto)}</b></span></div>
-        <div className="row" style={{ gap: 6 }}><WaBtn tel={r.tel} msg={`Olá, ${r.nome.split(" ")[0]}! Aqui é ${p.nome}.`} />
-          <button className="btn sm primary" onClick={() => app.agendar(r.c ? { fornecedorId: p.id, clienteId: r.c.id } : { fornecedorId: p.id, avulso: { nome: r.nome, telefone: r.tel } })}>Agendar</button></div>
-      </div>))}</div>
+      </details>))}</div>
       : <div className="empty">{qq ? "Nenhum cliente encontrado com essa busca." : "Seus clientes aparecem aqui assim que fizerem o primeiro agendamento."}</div>}
   </>;
 }
@@ -283,7 +286,13 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
   }
   const o = (v: PagModo, t: string, sub: string) => <label className={d!.modo === v ? "on" : ""}><input type="radio" name="pg-modo" checked={d!.modo === v} onChange={() => editarPag({ ...d!, modo: v })} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{sub}</span></span></label>;
   const hs = [1, 2, 3, 6, 12, 24, 48, 72];
+  const online = (v: boolean) => salvarForn(app, p.id, { agenda_online: v }, v ? "Pronto: os clientes podem agendar pelo site." : "Pronto: os clientes vão ser levados para o seu WhatsApp para agendar.");
   return <>
+    <div className="card stack" style={{ maxWidth: 680, marginBottom: 16 }}><h3>Agendamento</h3>
+      <div className="opts">
+        <label className={p.agenda_online ? "on" : ""}><input type="radio" name="ag-online" checked={p.agenda_online} onChange={() => online(true)} /><span><b>Clientes agendam on-line</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>O cliente escolhe o dia e o horário pelo site.</span></span></label>
+        <label className={!p.agenda_online ? "on" : ""}><input type="radio" name="ag-online" checked={!p.agenda_online} onChange={() => online(false)} /><span><b>Só pelo WhatsApp</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>Quando o cliente tocar em agendar, ele vê um aviso e vai para a conversa com você no WhatsApp. Você continua marcando os horários na sua agenda.</span></span></label>
+      </div></div>
     {d ? (
       <div className="card stack" style={{ maxWidth: 680 }}><h3>Editar confirmação e pagamento</h3>
         <div className="opts">{o("nenhum", "Confirmar na hora", "A reserva é confirmada assim que o cliente agenda. O pagamento é feito no local.")}
@@ -480,8 +489,9 @@ function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
   ) : (
     <div className="card stack"><div className="secthead"><h3>Perfil do negócio</h3><div className="row"><button className="btn sm" onClick={() => setD({ nome: p.nome, cats: p.categorias, tel: p.telefone, uf: p.uf, cidade: p.cidade, end: p.endereco, maps: p.maps_link, desc: p.descricao })}>Editar</button></div></div><Lock />
       <dl className="view"><dt>Nome</dt><dd>{p.nome}</dd><dt>Tipos de serviço</dt><dd>{p.categorias.join(", ")}</dd><dt>Telefone</dt><dd><span className="row" style={{ gap: 8 }}>{p.telefone}<WaBtn tel={p.telefone} /></span></dd>
-        <dt>Endereço</dt><dd>{p.endereco} · {p.cidade}/{p.uf}</dd>
-        <dt>Google Maps</dt><dd>{p.maps_link ? <a href={p.maps_link} target="_blank" rel="noopener">Local marcado no mapa</a> : <span className="muted">Usando o endereço. Edite para colar o link do seu local.</span>}</dd>
+        <dt>Cidade</dt><dd>{p.cidade}/{p.uf}</dd>
+        {p.endereco && <><dt>Endereço</dt><dd>{p.endereco}</dd></>}
+        {(p.endereco || p.maps_link) && <><dt>Google Maps</dt><dd>{p.maps_link ? <a href={p.maps_link} target="_blank" rel="noopener">Local marcado no mapa</a> : <span className="muted">Usando o endereço. Edite para colar o link do seu local.</span>}</dd></>}
         <dt>Descrição</dt><dd style={{ fontWeight: 400 }}>{p.descricao}</dd></dl>
     </div>
   );

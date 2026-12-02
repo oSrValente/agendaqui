@@ -6,7 +6,7 @@ import { fornecedorPorId, ocupados as buscarOcupados, perfisPorIds, reservasDoFo
 import { addDays, fmtDate, iso, today } from "@/lib/datas";
 import { brl, digits, durTxt, fmtDur, msgErro, precoTxt, waUrl } from "@/lib/formato";
 import { MARCA } from "@/config/marca";
-import { exigido, isOpen, nextFree, slots } from "@/lib/regras";
+import { exigido, isOpen, nextFree, servicoMaisCurto, slots } from "@/lib/regras";
 import { PRAZO_MIN } from "@/lib/constantes";
 import { supa } from "@/lib/supabase/client";
 import type { Fornecedor, Ocupado, Perfil, Reserva } from "@/lib/tipos";
@@ -48,9 +48,17 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
         const forn = await fornecedorPorId(opts.fornecedorId);
         if (!forn) { app.toast("Profissional não encontrado."); fechar(); return; }
         const own = forn.dono_id === app.uid;
+        if (!own && !forn.agenda_online) {
+          fechar();
+          const msg = `Olá! Vi seu perfil no ${MARCA.nome} e gostaria de agendar um horário.`;
+          app.aviso("Agendamento pelo WhatsApp", `${forn.nome} só marca horários pelo WhatsApp. Toque no botão para conversar e combinar o seu.`,
+            digits(forn.telefone).length >= 10 ? { icone: false, acao: { texto: "Abrir conversa no WhatsApp", href: waUrl(forn.telefone, msg), wa: true } } : { icone: false });
+          return;
+        }
         if (!forn.servicos.length) { app.toast(own ? "Cadastre um serviço antes de agendar." : "Este profissional ainda não tem serviços para agendar."); fechar(); return; }
         const o = await buscarOcupados([forn.id], today(), addDays(today(), 120));
-        let sid = opts.servicoId && forn.servicos.find((s) => s.id === opts.servicoId) ? opts.servicoId : forn.servicos[0].id;
+        // só vem com serviço escolhido quando a pessoa tocou num serviço ou horário específico
+        let sid = opts.servicoId && forn.servicos.find((s) => s.id === opts.servicoId) ? opts.servicoId : "";
         let d = opts.data || null, h = opts.hora || null;
         if (opts.reservaId) {
           const { data: r } = await supa().from("reservas").select("*").eq("id", opts.reservaId).maybeSingle();
@@ -68,7 +76,7 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
             setQtd(Object.fromEntries(itens.map((x) => [x.id, Math.max(1, x.qtd || 1)])));
           }
         }
-        const svc = forn.servicos.find((s) => s.id === sid)!;
+        const svc = forn.servicos.find((s) => s.id === sid) || servicoMaisCurto(forn);
         if (!d) { const n = nextFree(forn, svc.duracao, o); d = n ? n.date : today(); }
         if (own && !opts.reservaId) {
           const rs = await reservasDoFornecedor(forn.id);
@@ -76,7 +84,6 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
           const mapa = await perfisPorIds([...rs.map((r) => r.cliente_id || ""), ...(v || []).map((x: { cliente_id: string }) => x.cliente_id)]);
           const lista = Object.values(mapa).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
           setClientes(lista);
-          if (!opts.clienteId && lista[0]) setClienteId(lista[0].id);
           if (!lista.length) setTipo("avulso");
         }
         setF(forn); setOc(o); setServicoId(sid); setData(d); setMes(d.slice(0, 7)); setHora(h);
@@ -88,7 +95,8 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
   const fundo = (e: React.MouseEvent) => { if (e.target === e.currentTarget) fechar(); };
   if (!f) return <div className="overlay" onClick={fundo}><div className="modal"><Carregando /></div></div>;
 
-  const svc = f.servicos.find((s) => s.id === servicoId) || f.servicos[0];
+  const escolhido = f.servicos.find((s) => s.id === servicoId);
+  const svc = escolhido || f.servicos[0];
   const own = f.dono_id === app.uid;
   // serviço principal + extras: soma duração e preço
   const escolhidos = [svc, ...extras.map((id) => f.servicos.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => !!s && s.id !== svc.id)];
@@ -103,7 +111,7 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
   const Qtd = ({ id }: { id: string }) => (
     <span className="qtd" role="group" aria-label="Quantidade"><button type="button" className="btn sm" aria-label="Menos" disabled={q(id) <= 1} onClick={() => mudaQtd(id, -1)}>−</button><b aria-live="polite">{q(id)}</b><button type="button" className="btn sm" aria-label="Mais" disabled={q(id) >= 10} onClick={() => mudaQtd(id, 1)}>+</button></span>);
   const free = slots(f, data, dur, oc, opts.reservaId);
-  const horaOk = hora && free.includes(hora) ? hora : null;
+  const horaOk = escolhido && hora && free.includes(hora) ? hora : null;
   const ex = own || combinar ? 0 : exigido(f, total.preco);
   const outros = f.servicos.filter((s) => !escolhidos.some((x) => x.id === s.id));
   const t = today();
@@ -113,6 +121,7 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
     if (!f || !horaOk || enviando) return;
     if (own && !editar && tipo === "avulso" && !avNome.trim()) { app.toast("Informe o nome do cliente."); return; }
     if (own && !editar && tipo === "cadastrado" && !clienteId) { app.toast("Escolha o cliente."); return; }
+    if (!escolhido) { app.toast("Escolha o serviço."); return; }
     setEnviando(true);
     try {
       if (editar) {
@@ -170,6 +179,7 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
             {tipo === "cadastrado" ? (
               clientes.length ? (
                 <select aria-label="Cliente cadastrado" value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
+                  <option value="" disabled>Escolha o cliente</option>
                   {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome} · {c.telefone}</option>)}
                 </select>
               ) : <p className="muted" style={{ fontSize: ".85rem" }}>Os clientes que agendarem pelo app aparecem aqui. Por enquanto, use “Cliente sem cadastro”.</p>
@@ -186,10 +196,12 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
         )}
 
         <div className="field"><span>Serviço</span><div className="row svcqtd" style={{ flexWrap: "nowrap", gap: 8 }}>
-          <select aria-label="Serviço" style={{ flex: 1, minWidth: 0 }} value={svc.id} onChange={(e) => { setServicoId(e.target.value); setExtras(extras.filter((x) => x !== e.target.value)); setHora(null); }}>
+          <select aria-label="Serviço" style={{ flex: 1, minWidth: 0 }} value={escolhido ? svc.id : ""} onChange={(e) => { setServicoId(e.target.value); setExtras(extras.filter((x) => x !== e.target.value)); setHora(null); }}>
+            {!escolhido && <option value="" disabled>Escolha o serviço</option>}
             {f.servicos.map((s) => <option key={s.id} value={s.id}>{s.nome} · {durTxt(s)} · {precoTxt(s)}</option>)}
-          </select><Qtd id={svc.id} /></div>
-          {svc.descricao && <span className="muted svcd" style={{ fontSize: ".82rem", textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>{svc.descricao}</span>}</div>
+          </select>{escolhido && <Qtd id={svc.id} />}</div>
+          {escolhido && svc.descricao && <span className="muted svcd" style={{ fontSize: ".82rem", textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>{svc.descricao}</span>}</div>
+        {!escolhido ? <p className="muted" style={{ fontSize: ".88rem" }}>Escolha o serviço para ver os dias e horários livres.</p> : <>
         {escolhidos.slice(1).map((s) => (
           <div key={s.id} className="row extra" style={{ flexWrap: "nowrap", justifyContent: "space-between" }}>
             <span style={{ minWidth: 0 }}>+ {s.nome} <span className="muted">· {durTxt(s)} · {precoTxt(s)}</span></span>
@@ -216,11 +228,11 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
             <span>{nomes}{horaOk && <> · <b>{fmtDate(data)}, {horaOk}</b></>}</span><b className="price">{precoTxt(total)}{total.a_combinar && total.preco > 0 ? " + " + brl(total.preco) : ""}</b>
           </div>
           {(escolhidos.length > 1 || q(svc.id) > 1) && <div className="muted" style={{ fontSize: ".82rem" }}>Tempo total: {total.dur_a_combinar ? `a combinar (reserva ${fmtDur(dur)})` : fmtDur(dur)}</div>}
-        </div>
-        {combinar && !own && !editar && (
+        </div></>}
+        {escolhido && combinar && !own && !editar && (
           <div className="payinfo"><span>{total.a_combinar && total.dur_a_combinar ? <>O preço e o tempo são <b>a combinar</b>.</> : total.a_combinar ? <>O preço é <b>a combinar</b>.</> : <>O tempo do serviço é <b>a combinar</b>.</>} O horário fica reservado até o profissional confirmar. Depois de pedir, mande uma mensagem pelo WhatsApp para combinar.</span></div>
         )}
-        {ex > 0 && !editar && (
+        {escolhido && ex > 0 && !editar && (
           <div className="payinfo"><span>
             {f.pag_modo === "integral"
               ? <>Este profissional confirma o horário após o pagamento integral de <b>{brl(ex)}</b>.</>

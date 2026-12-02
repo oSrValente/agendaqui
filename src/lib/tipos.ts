@@ -9,7 +9,7 @@ export type Foto = { id: string; fornecedor_id: string; url: string; categoria: 
 export type Fornecedor = {
   id: string; dono_id: string; slug: string; nome: string; categoria: string; uf: string; cidade: string;
   endereco: string; descricao: string; telefone: string; foto: string; capa: string; maps_link: string;
-  geo_lat: number | null; geo_lng: number | null; horarios: Horarios; bloqueios: string[]; bloqueios_h: BloqueioH[];
+  geo_lat: number | null; geo_lng: number | null; horarios: Horarios; bloqueios: string[]; bloqueios_h: BloqueioH[]; agenda_online: boolean; tem_endereco: boolean;
   pag_modo: PagModo; pag_percentual: number; pix: string; rem_permite: boolean; rem_horas: number; port_cats: string[];
   categorias: string[]; intervalo: number; dur_min: number;
   servicos: Servico[]; portfolio: Foto[];

@@ -84,33 +84,49 @@ function evento(r: Dados, papel: Pessoa["papel"]) {
 const API = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 
 /** Coloca, atualiza ou tira o agendamento da Google Agenda de quem tiver ligado. */
+/** id fixo do evento, igual em todas as agendas: assim dá para apagar mesmo sem ter guardado o id */
+const idFixo = (reserva: string) => "aq" + reserva.replace(/-/g, "").toLowerCase();
+
 export async function sincronizarReserva(s: SupabaseClient, reservaId: string) {
   const cfg = googleConfig(); if (!cfg) return;
   const { data, error } = await s.rpc("google_dados_reserva", { p_reserva: reservaId });
   if (error || !data) return;
   const r = data as Dados;
   const vale = r.status === "ativa";
+  const fixo = idFixo(r.id);
   for (const p of r.pessoas) {
     try {
-      if (!vale && !p.evento_id) continue;
       const acesso = await tokenDeAcesso(decifrar(p.token, cfg.segredo), cfg);
       const h = { Authorization: `Bearer ${acesso}`, "Content-Type": "application/json" };
-      if (!vale) {
-        await fetch(`${API}/${encodeURIComponent(p.evento_id!)}`, { method: "DELETE", headers: h });
-        await s.rpc("google_marcar_evento", { p_reserva: r.id, p_perfil: p.perfil_id, p_evento: null });
-        continue;
+      const apagar = async () => {
+        const ids = [...new Set([p.evento_id, fixo].filter(Boolean) as string[])];
+        let tudoOk = true;
+        for (const id of ids) {
+          const d = await fetch(`${API}/${encodeURIComponent(id)}`, { method: "DELETE", headers: h });
+          if (!d.ok && d.status !== 404 && d.status !== 410) { tudoOk = false; console.error("google agenda: apagar", d.status, await d.text().catch(() => "")); }
+        }
+        if (tudoOk && p.evento_id) await s.rpc("google_marcar_evento", { p_reserva: r.id, p_perfil: p.perfil_id, p_evento: null });
+      };
+      if (!vale) { await apagar(); continue; }
+
+      const corpo = { ...evento(r, p.papel), status: "confirmed" };
+      const id = p.evento_id || fixo;
+      let ok = false;
+      const up = await fetch(`${API}/${encodeURIComponent(id)}`, { method: "PATCH", headers: h, body: JSON.stringify(corpo) });
+      if (up.ok) ok = true;
+      else if (up.status === 404 || up.status === 410) {
+        const novo = await fetch(API, { method: "POST", headers: h, body: JSON.stringify({ ...corpo, id: fixo }) });
+        if (novo.ok) ok = true;
+        else if (novo.status === 409) ok = (await fetch(`${API}/${fixo}`, { method: "PATCH", headers: h, body: JSON.stringify(corpo) })).ok;
+        else console.error("google agenda: criar", novo.status, await novo.text().catch(() => ""));
+        if (ok) await s.rpc("google_marcar_evento", { p_reserva: r.id, p_perfil: p.perfil_id, p_evento: fixo });
+      } else console.error("google agenda: atualizar", up.status, await up.text().catch(() => ""));
+
+      // se cancelaram enquanto o evento era criado, tira de novo
+      if (ok) {
+        const { data: d2 } = await s.rpc("google_dados_reserva", { p_reserva: r.id });
+        if (d2 && (d2 as Dados).status !== "ativa") { p.evento_id = (d2 as Dados).pessoas.find((x) => x.perfil_id === p.perfil_id)?.evento_id || fixo; await apagar(); }
       }
-      const corpo = JSON.stringify(evento(r, p.papel));
-      if (p.evento_id) {
-        const up = await fetch(`${API}/${encodeURIComponent(p.evento_id)}`, { method: "PATCH", headers: h, body: corpo });
-        if (up.ok) {
-          const ev = await up.json();
-          if (ev.status !== "cancelled") continue;
-          // a pessoa apagou o evento na agenda dela: cria de novo
-        } else if (up.status !== 404 && up.status !== 410) continue;
-      }
-      const novo = await fetch(API, { method: "POST", headers: h, body: corpo });
-      if (novo.ok) { const ev = await novo.json(); await s.rpc("google_marcar_evento", { p_reserva: r.id, p_perfil: p.perfil_id, p_evento: ev.id }); }
     } catch (e) {
       if (e instanceof TokenInvalido) await s.rpc("google_token_invalido", { p_perfil: p.perfil_id, p_reserva: r.id });
       else console.error("google agenda", e);

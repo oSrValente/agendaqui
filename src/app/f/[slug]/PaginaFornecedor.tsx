@@ -24,7 +24,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
   const [svcId, setSvcId] = useState(""); const [data, setData] = useState(""); const [mes, setMes] = useState("");
   const [openSvc, setOpenSvc] = useState<Set<string>>(new Set());
   const [portCat, setPortCat] = useState<string | null>(null);
-  const [jaCliente, setJaCliente] = useState(false);
+
   /** marcou "Sou cliente" nesta página */
   const [souCli, setSouCli] = useState(false); const [envCli, setEnvCli] = useState(false);
 
@@ -48,9 +48,10 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
     if (!p || !app.uid) return;
     (async () => {
       const { count } = await supa().from("reservas").select("id", { count: "exact", head: true }).eq("fornecedor_id", p.id).eq("cliente_id", app.uid!);
-      setJaCliente(!!count);
-      const { data: v } = await supa().from("vinculos").select("fornecedor_id").eq("fornecedor_id", p.id).eq("cliente_id", app.uid!).maybeSingle();
-      setSouCli(!!v);
+
+      const { data: v } = await supa().from("vinculos").select("ativo").eq("fornecedor_id", p.id).eq("cliente_id", app.uid!).maybeSingle();
+      // quem já agendou conta como cliente, a não ser que tenha desmarcado
+      setSouCli(v ? !!v.ativo : !!count);
     })();
   }, [p, app.uid]);
 
@@ -68,13 +69,11 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
   async function marcarCliente() {
     if (!logado) { app.aviso("Crie uma conta para continuar", "Para marcar que é cliente deste profissional, crie sua conta grátis ou entre.", { icone: false, acao: { texto: "Criar conta / Entrar", href: "/entrar?volta=" + encodeURIComponent(`/f/${p!.slug}`) } }); return; }
     setEnvCli(true);
-    const { error } = souCli
-      ? await supa().from("vinculos").delete().eq("fornecedor_id", p!.id).eq("cliente_id", app.uid!)
-      : await supa().from("vinculos").insert({ fornecedor_id: p!.id, cliente_id: app.uid! });
+    const { error } = await supa().from("vinculos").upsert({ fornecedor_id: p!.id, cliente_id: app.uid!, ativo: !souCli }, { onConflict: "cliente_id,fornecedor_id" });
     setEnvCli(false);
     if (error) { app.toast(msgErro(error)); return; }
     setSouCli(!souCli);
-    app.toast(souCli ? "Pronto, você saiu da lista de clientes." : `Pronto! Você aparece na lista de clientes de ${p!.nome}, e ${p!.nome} aparece em Meus profissionais.`);
+    app.toast(souCli ? `Pronto, ${p!.nome} saiu de Meus profissionais.` : `Pronto! Você aparece na lista de clientes de ${p!.nome}, e ${p!.nome} aparece em Meus profissionais.`);
   }
   const svc = p.servicos.find((s) => s.id === svcId) || p.servicos[0];
   const free = svc && data ? slots(p, data, svc.duracao, oc) : [];
@@ -109,17 +108,16 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
             <div className="pavatar"><Avatar id={p.id} nome={p.nome} foto={p.foto} size={96} /></div>
             <div><h1 style={{ fontSize: "1.8rem" }}>{p.nome}</h1>
               <div className="row" style={{ gap: 6, marginTop: 6 }}>{p.categorias.map((c) => <span key={c} className="chip cat">{c}</span>)}
-                {jaCliente && !dono && <span className="chip ok">Você já é cliente</span>}
-                {!jaCliente && !dono && <button className={"btn sm" + (souCli ? " souok" : "")} disabled={envCli} aria-pressed={souCli} onClick={marcarCliente}>{souCli ? "✓ Sou cliente" : "Sou cliente"}</button>}{dono && <span className="chip">Esta é a sua página</span>}</div></div>
+                {!dono && <button className={"btn sm" + (souCli ? " souok" : "")} disabled={envCli} aria-pressed={souCli} onClick={marcarCliente}>{souCli ? "✓ Sou cliente" : "Sou cliente"}</button>}{dono && <span className="chip">Esta é a sua página</span>}</div></div>
             <p>{p.descricao}</p>
             <div className="stack" style={{ gap: 4, fontSize: ".92rem" }}>
               {logado
-                ? <><span><b>Local:</b> {p.endereco ? p.endereco + " · " : ""}{p.cidade}/{p.uf}</span>
+                ? <>{p.endereco && <span><b>Local:</b> {p.endereco} · {p.cidade}/{p.uf}</span>}
                   <span className="row" style={{ gap: 8 }}><span><b>Telefone:</b> {p.telefone}</span><WaBtn tel={p.telefone} msg={`Olá! Vi seu perfil no ${MARCA.nome} e gostaria de mais informações.`} /></span></>
-                : <><span><b>Local:</b> {p.cidade}/{p.uf}</span>
+                : <>{p.tem_endereco && <span><b>Local:</b> {p.cidade}/{p.uf}</span>}
                   <span className="row" style={{ gap: 8 }}><span><b>Telefone:</b> <span className="tapado">(••) • ••••-••••</span></span>
                     <button className="btn sm wa" onClick={pedirConta}><Ico svg={WALOGO} />WhatsApp</button></span>
-                  <span className="muted" style={{ fontSize: ".82rem" }}>Entre na sua conta para ver o telefone e o endereço.</span></>}
+                  <span className="muted" style={{ fontSize: ".82rem" }}>Entre na sua conta para ver o telefone{p.tem_endereco ? " e o endereço" : ""}.</span></>}
             </div>
             <div className="row">
               {!semServ && !semAgendar && <button className="btn primary" onClick={() => app.agendar({ fornecedorId: p.id })}><Ico svg={CALPLUS} />{mine ? "Agendar cliente" : "Agendar"}</button>}
@@ -169,7 +167,10 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
           {semAgendar ? (
             <div className="card stack"><h3>Esta é a sua página</h3><p className="muted">Você está usando o app como cliente, então não aparece a opção de agendar aqui. Para agendar clientes, toque em <b>Usar como profissional</b> no topo.</p></div>
           ) : <>
-          {semServ ? (
+          {!mine && !p.agenda_online ? (
+            <div className="card stack"><h3>Agendamento</h3><p className="muted">Este profissional marca os horários pelo WhatsApp. Toque no botão para conversar e combinar o seu.</p>
+              {logado ? <WaBtn tel={p.telefone} msg={`Olá! Vi seu perfil no ${MARCA.nome} e gostaria de agendar um horário.`} /> : <button className="btn sm wa" onClick={pedirConta}><Ico svg={WALOGO} />WhatsApp</button>}</div>
+          ) : semServ ? (
             <div className="card stack"><h3>Agenda</h3><p className="muted">{mine ? "Cadastre seu primeiro serviço para começar a receber agendamentos." : "Este profissional ainda não cadastrou serviços para agendamento."}</p>
               {mine && <button className="btn primary" onClick={irServicos}>+ Adicionar serviço</button>}</div>
           ) : (

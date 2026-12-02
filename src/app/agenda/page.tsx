@@ -19,7 +19,7 @@ function AgendaCliente() {
   const [rs, setRs] = useState<Reserva[] | null>(null);
   const [fs, setFs] = useState<Record<string, Fornecedor>>({});
   /** profissionais em que a pessoa marcou "Sou cliente" */
-  const [vinc, setVinc] = useState<string[]>([]);
+  const [vinc, setVinc] = useState<{ fornecedor_id: string; ativo: boolean }[]>([]);
   const [w, setW] = useState<EstadoSemana>({ anchor: today(), exp: false, sel: null });
   // clicar em "Agenda" de novo volta ao início: tira o dia selecionado e volta para esta semana
   useEffect(() => {
@@ -31,9 +31,9 @@ function AgendaCliente() {
     (async () => {
       try {
         const r = await reservasDoCliente(c.id);
-        const { data: v } = await supa().from("vinculos").select("fornecedor_id").eq("cliente_id", c.id);
-        const vs = (v || []).map((x: { fornecedor_id: string }) => x.fornecedor_id);
-        const f = await fornecedoresPorIds([...new Set([...r.map((x) => x.fornecedor_id), ...vs])]);
+        const { data: v } = await supa().from("vinculos").select("fornecedor_id, ativo").eq("cliente_id", c.id);
+        const vs = (v || []) as { fornecedor_id: string; ativo: boolean }[];
+        const f = await fornecedoresPorIds([...new Set([...r.map((x) => x.fornecedor_id), ...vs.map((x) => x.fornecedor_id)])]);
         setFs(Object.fromEntries(f.map((x) => [x.id, x]))); setVinc(vs); setRs(r);
       } catch (e) { app.toast(msgErro(e)); setRs([]); }
     })();
@@ -46,7 +46,9 @@ function AgendaCliente() {
   const next = rs.filter((b) => vivo(b) && !isPast(b));
   const hist = rs.filter((b) => !vivo(b) || isPast(b)).reverse();
   // todos com quem já agendou (mesmo cancelado) e os que marcou "Sou cliente"
-  const pids = [...new Set([...rs.map((b) => b.fornecedor_id), ...vinc])].filter((id) => id !== app.fornecedor?.id);
+  // e tira os que a pessoa desmarcou em "Sou cliente"
+  const fora = new Set(vinc.filter((x) => !x.ativo).map((x) => x.fornecedor_id));
+  const pids = [...new Set([...rs.map((b) => b.fornecedor_id), ...vinc.filter((x) => x.ativo).map((x) => x.fornecedor_id)])].filter((id) => id !== app.fornecedor?.id && !fora.has(id));
   const asProv = !!app.fornecedor;
   const tk = (b: Reserva) => <Ticket key={b.id} b={b} ctx="cliente" f={fs[b.fornecedor_id]} />;
 

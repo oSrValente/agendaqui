@@ -157,7 +157,7 @@ export function TemaCard({ tema, setTema }: { tema: Tema; setTema: (t: Tema) => 
 export function GoogleAgendaCard() {
   return (
     <div className="card stack"><div className="secthead"><h3>Google Agenda</h3><span className="soon">Em breve</span></div>
-      <p className="muted" style={{ fontSize: ".9rem" }}>Em breve você vai poder conectar sua Google Agenda para que cada agendamento confirmado apareça nela sozinho, com remarcações e cancelamentos atualizados.</p>
+      <p className="muted" style={{ fontSize: ".9rem" }}>Já dá para mandar qualquer agendamento para a sua Google Agenda: abra o agendamento e toque em <b>Google Agenda</b>. Em breve a ligação será automática, com remarcações e cancelamentos atualizados sozinhos.</p>
       <button className="btn" disabled><Ico svg={GLOGO} />Conectar Google Agenda</button>
     </div>
   );

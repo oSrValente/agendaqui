@@ -23,4 +23,6 @@ export const MARCA = {
   nome: nomeEnv || padrao.parte1 + padrao.parte2,
   ...partes,
   descricao: "Agendamento online com profissionais da sua cidade.",
+  site: "https://agendaqui.me",
+  contato: (process.env.NEXT_PUBLIC_APP_CONTATO || "contato@agendaqui.me").trim(),
 };

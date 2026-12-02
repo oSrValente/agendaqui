@@ -24,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main className="wrap">{children}</main>
           <footer><div className="wrap">
             <span>{MARCA.nome} · {MARCA.descricao}</span>
+            <span className="row" style={{ gap: 14 }}><a href="/privacidade">Privacidade</a><a href="/termos">Termos de uso</a></span>
           </div></footer>
         </AppProvider>
       </body>

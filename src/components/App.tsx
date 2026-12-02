@@ -62,7 +62,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [avisoSt, setAviso] = useState<{ titulo: string; texto: string; extra?: AvisoExtra } | null>(null);
   const [agendarSt, setAgendar] = useState<AgendarOpts | null>(null);
-  const [pagarSt, setPagar] = useState<{ r: Reserva; f: Fornecedor } | null>(null);
+  /** fila: outros agendamentos para pagar em seguida (quando agendou vários de uma vez) */
+  const [pagarSt, setPagar] = useState<{ r: Reserva; f: Fornecedor; fila?: Reserva[] } | null>(null);
   const [fotoSt, setFoto] = useState<{ f: Fornecedor; fotos: { url: string; categoria: string }[]; i: number } | null>(null);
   const toastT = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -152,6 +153,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => { document.removeEventListener("focusin", foco); document.removeEventListener("mouseup", solta); };
   }, []);
 
+  // caixa de data: ao clicar em qualquer ponto dela, já abre o calendário
+  useEffect(() => {
+    const clique = (e: MouseEvent) => {
+      const t = e.target;
+      if (t instanceof HTMLInputElement && /^(date|time|month)$/.test(t.type) && !t.readOnly && !t.disabled) { try { t.showPicker(); } catch { /* navegador sem suporte */ } }
+    };
+    document.addEventListener("click", clique);
+    return () => document.removeEventListener("click", clique);
+  }, []);
+
   const modoCliente = !s.fornecedor || modo === "cliente";
   const valor = useMemo<Ctx>(() => ({
     ...s, modo, modoCliente, setModo, tema, setTema, versao, tick, recarregar, toast, aviso, agendar,
@@ -161,8 +172,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return (
     <AppCtx.Provider value={valor}>
       {children}
-      {agendarSt && <ModalAgendar opts={agendarSt} fechar={() => setAgendar(null)} abrirPagamento={(r, f) => { setAgendar(null); setPagar({ r, f }); }} />}
-      {pagarSt && <ModalPagar r={pagarSt.r} f={pagarSt.f} fechar={() => setPagar(null)} />}
+      {agendarSt && <ModalAgendar opts={agendarSt} fechar={() => setAgendar(null)} abrirPagamento={(rs, f) => { setAgendar(null); setPagar({ r: rs[0], f, fila: rs.slice(1) }); }} />}
+      {pagarSt && <ModalPagar key={pagarSt.r.id} r={pagarSt.r} f={pagarSt.f} restam={pagarSt.fila?.length || 0}
+        fechar={() => setPagar(pagarSt.fila?.length ? { r: pagarSt.fila[0], f: pagarSt.f, fila: pagarSt.fila.slice(1) } : null)} />}
       {fotoSt && <Lightbox {...fotoSt} setI={(i) => setFoto({ ...fotoSt, i })} fechar={() => setFoto(null)} />}
       {avisoSt && (
         <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) setAviso(null); }}>

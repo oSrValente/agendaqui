@@ -11,12 +11,14 @@ import { PRAZO_MIN } from "@/lib/constantes";
 import { supa } from "@/lib/supabase/client";
 import type { Fornecedor, Ocupado, Perfil, Reserva } from "@/lib/tipos";
 
+const num = (r: Reserva): Reserva => ({ ...r, exigido: Number(r.exigido), preco: Number(r.preco), pago: Number(r.pago) });
+
 export type AgendarOpts = {
   fornecedorId: string; servicoId?: string; data?: string; hora?: string; reservaId?: string;
   clienteId?: string; avulso?: { nome: string; telefone: string };
 };
 
-export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOpts; fechar: () => void; abrirPagamento: (r: Reserva, f: Fornecedor) => void }) {
+export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOpts; fechar: () => void; abrirPagamento: (rs: Reserva[], f: Fornecedor) => void }) {
   const app = useApp();
   const [f, setF] = useState<Fornecedor | null>(null);
   const [oc, setOc] = useState<Ocupado[]>([]);
@@ -29,6 +31,9 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
   const [data, setData] = useState<string>("");
   const [mes, setMes] = useState<string>("");
   const [hora, setHora] = useState<string | null>(null);
+  /** vários serviços (ou quantidade maior que 1): um horário para cada unidade */
+  const [tempos, setTempos] = useState<Record<string, { data: string; hora: string }>>({});
+  const [ativo, setAtivo] = useState<string | null>(null);
   const [tipo, setTipo] = useState<"cadastrado" | "avulso">(opts.avulso ? "avulso" : "cadastrado");
   const [clienteId, setClienteId] = useState<string>(opts.clienteId || "");
   const [avNome, setAvNome] = useState(opts.avulso?.nome || "");
@@ -82,7 +87,9 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
           const rs = await reservasDoFornecedor(forn.id);
           const { data: v } = await supa().from("vinculos").select("cliente_id").eq("fornecedor_id", forn.id);
           const mapa = await perfisPorIds([...rs.map((r) => r.cliente_id || ""), ...(v || []).map((x: { cliente_id: string }) => x.cliente_id)]);
-          const lista = Object.values(mapa).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+          const { data: rm } = await supa().from("clientes_removidos").select("chave").eq("fornecedor_id", forn.id);
+          const fora = new Set((rm || []).map((x: { chave: string }) => x.chave));
+          const lista = Object.values(mapa).filter((c) => !fora.has("c:" + c.id)).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
           setClientes(lista);
           if (!lista.length) setTipo("avulso");
         }
@@ -110,14 +117,30 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
   const mudaQtd = (id: string, d: number) => { setQtd({ ...qtd, [id]: Math.min(10, Math.max(1, q(id) + d)) }); setHora(null); };
   const Qtd = ({ id }: { id: string }) => (
     <span className="qtd" role="group" aria-label="Quantidade"><button type="button" className="btn sm" aria-label="Menos" disabled={q(id) <= 1} onClick={() => mudaQtd(id, -1)}>−</button><b aria-live="polite">{q(id)}</b><button type="button" className="btn sm" aria-label="Mais" disabled={q(id) >= 10} onClick={() => mudaQtd(id, 1)}>+</button></span>);
-  const free = slots(f, data, dur, oc, opts.reservaId);
+  // cada unidade de serviço ganha o seu próprio horário (só ao agendar; remarcar continua junto)
+  const unidades = !editar && escolhido ? escolhidos.flatMap((s) => Array.from({ length: q(s.id) }, (_, n) => ({ k: `${s.id}#${n}`, s, n }))) : [];
+  const multi = unidades.length > 1;
+  const uAtiva = multi ? unidades.find((u) => u.k === ativo) || unidades.find((u) => !tempos[u.k]) || unidades[0] : null;
+  const durSlot = uAtiva ? uAtiva.s.duracao : dur;
+  // os horários já escolhidos para as outras unidades contam como ocupados
+  const ocX: Ocupado[] = uAtiva ? [...oc, ...unidades.filter((u) => u.k !== uAtiva.k && tempos[u.k]).map((u) => ({ reserva_id: "x" + u.k, fornecedor_id: f.id, data: tempos[u.k].data, hora: tempos[u.k].hora, duracao: u.s.duracao }))] : oc;
+  const free = slots(f, data, durSlot, ocX, opts.reservaId);
   const horaOk = escolhido && hora && free.includes(hora) ? hora : null;
+  const selHora = uAtiva ? (tempos[uAtiva.k]?.data === data ? tempos[uAtiva.k].hora : null) : horaOk;
+  const prontos = multi && unidades.every((u) => tempos[u.k]);
+  const escolherHora = (x: string) => {
+    if (!uAtiva) { setHora(x); return; }
+    const novo = { ...tempos, [uAtiva.k]: { data, hora: x } }; setTempos(novo);
+    const prox = unidades.find((u) => u.k !== uAtiva.k && !novo[u.k]); setAtivo(prox ? prox.k : uAtiva.k);
+  };
+  const nomeU = (u: { s: { id: string; nome: string }; n: number }) => u.s.nome + (q(u.s.id) > 1 ? ` (${u.n + 1}º)` : "");
   const ex = own || combinar ? 0 : exigido(f, total.preco);
   const outros = f.servicos.filter((s) => !escolhidos.some((x) => x.id === s.id));
   const t = today();
   const maxMonth = iso(new Date(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1 + 3, 1)).slice(0, 7);
 
   async function confirmar() {
+    if (multi) { await confirmarVarios(); return; }
     if (!f || !horaOk || enviando) return;
     if (own && !editar && tipo === "avulso" && !avNome.trim()) { app.toast("Informe o nome do cliente."); return; }
     if (own && !editar && tipo === "cadastrado" && !clienteId) { app.toast("Escolha o cliente."); return; }
@@ -152,12 +175,52 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
         const msg = `Olá! Pedi um horário pelo ${MARCA.nome}: ${nomes}, ${fmtDate(data)} às ${horaOk}. Podemos combinar ${total.a_combinar && total.dur_a_combinar ? "o valor e o tempo" : total.a_combinar ? "o valor" : "o tempo"}?`;
         app.aviso("Pedido enviado", `${nomes} em ${fmtDate(data)} às ${horaOk}. O horário fica reservado até ${f.nome} confirmar. Mande uma mensagem pelo WhatsApp para combinar ${total.a_combinar ? "o valor" : "o tempo"}.`,
           digits(f.telefone).length >= 10 ? { acao: { texto: "Mandar mensagem no WhatsApp", href: waUrl(f.telefone, msg), wa: true } } : undefined);
-      } else if (r.status === "pendente") { abrirPagamento({ ...r, exigido: Number(r.exigido), preco: Number(r.preco), pago: Number(r.pago) }, f); }
+      } else if (r.status === "pendente") { abrirPagamento([num(r)], f); }
       else { fechar(); app.aviso("Agendamento confirmado", `${nomes} em ${fmtDate(data)} às ${horaOk}.`); }
     } catch (e) {
       app.toast(msgErro(e));
       await recarregarOcupados(f.id);
     } finally { setEnviando(false); }
+  }
+
+  /** cria um agendamento para cada unidade, cada um no horário escolhido */
+  async function confirmarVarios() {
+    if (!f || !prontos || enviando) return;
+    if (own && tipo === "avulso" && !avNome.trim()) { app.toast("Informe o nome do cliente."); return; }
+    if (own && tipo === "cadastrado" && !clienteId) { app.toast("Escolha o cliente."); return; }
+    const avulso = own && tipo === "avulso";
+    const ordem = unidades.slice().sort((a, b) => (tempos[a.k].data + tempos[a.k].hora).localeCompare(tempos[b.k].data + tempos[b.k].hora));
+    const feitos: Reserva[] = [];
+    setEnviando(true);
+    try {
+      for (const u of ordem) {
+        const tm = tempos[u.k];
+        const r = await rpc<Reserva>("criar_reserva", {
+          p_fornecedor: f.id, p_servico: u.s.id, p_data: tm.data, p_hora: tm.hora, p_extras: [],
+          p_cliente: own && !avulso ? clienteId : null,
+          p_avulso_nome: avulso ? avNome.trim() : null, p_avulso_tel: avulso ? avTel.trim() : null,
+        });
+        feitos.push(num(r));
+      }
+    } catch (e) {
+      setEnviando(false);
+      if (!feitos.length) { app.toast(msgErro(e)); await recarregarOcupados(f.id); return; }
+      fechar(); await app.recarregar();
+      app.aviso("Alguns horários não foram agendados", `${feitos.length} de ${ordem.length} foram agendados: ${feitos.map((r) => `${r.servico} em ${fmtDate(r.data)} às ${r.hora}`).join("; ")}. O restante não deu certo: ${msgErro(e)}`);
+      return;
+    }
+    setEnviando(false);
+    await app.recarregar();
+    const lista = feitos.map((r) => `${r.servico} em ${fmtDate(r.data)} às ${r.hora}`).join("; ");
+    const pagar = feitos.filter((r) => r.status === "pendente" && !r.a_combinar && !r.dur_a_combinar);
+    const pedidos = feitos.filter((r) => r.status === "pendente" && (r.a_combinar || r.dur_a_combinar));
+    if (pagar.length) { abrirPagamento(pagar, f); return; }
+    fechar();
+    if (pedidos.length) {
+      const msg = `Olá! Pedi horários pelo ${MARCA.nome}: ${lista}. Podemos combinar os detalhes?`;
+      app.aviso("Pedido enviado", `${lista}. Os horários ficam reservados até ${f.nome} confirmar. Mande uma mensagem pelo WhatsApp para combinar.`,
+        digits(f.telefone).length >= 10 ? { acao: { texto: "Mandar mensagem no WhatsApp", href: waUrl(f.telefone, msg), wa: true } } : undefined);
+    } else app.aviso("Agendamentos confirmados", lista + ".");
   }
 
   return (
@@ -167,6 +230,7 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
           <div><div className="label">{f.nome}</div><h2 id="mTitle">{editar ? "Remarcar reserva" : own ? "Agendar um cliente" : "Novo agendamento"}</h2></div>
           <button className="btn sm" onClick={fechar} aria-label="Fechar">✕</button>
         </div>
+        {editar && antes && <div className="rmcli">{own ? <>Cliente: <b>{antes.nome || "Cliente"}</b></> : <>Com <b>{f.nome}</b></>}<span className="muted"> · era {fmtDate(antes.data)} às {antes.hora}</span></div>}
 
         {own && !editar && (
           <>
@@ -215,19 +279,27 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
 
         <CalendarioMes month={mes} setMonth={setMes} sel={data} minMonth={t.slice(0, 7)} maxMonth={maxMonth}
           onSel={(d) => { setData(d); setHora(null); }}
-          info={(ds) => { const open = isOpen(f, ds); const n = ds >= t && open ? slots(f, ds, dur, oc, opts.reservaId).length : 0; return { dis: ds < t || !open, livres: n, aberto: open }; }} />
+          info={(ds) => { const open = isOpen(f, ds); const n = ds >= t && open ? slots(f, ds, durSlot, ocX, opts.reservaId).length : 0; return { dis: ds < t || !open, livres: n, aberto: open }; }} />
 
-        <div className="field"><span>Horários livres em {fmtDate(data)}</span>
+        {multi && <div className="field"><span>Um horário para cada serviço</span>
+          <div className="unids">{unidades.map((u, i) => { const tm = tempos[u.k]; return (
+            <button key={u.k} type="button" className={"unid" + (u.k === uAtiva?.k ? " on" : "") + (tm ? " ok" : "")} aria-pressed={u.k === uAtiva?.k}
+              onClick={() => { setAtivo(u.k); if (tm) { setData(tm.data); setMes(tm.data.slice(0, 7)); } }}>
+              <span>{i + 1}. {nomeU(u)} <small className="muted">· {fmtDur(u.s.duracao)}</small></span>
+              <b>{tm ? `${fmtDate(tm.data)}, ${tm.hora}` : u.k === uAtiva?.k ? "Escolha abaixo" : "Sem horário"}</b></button>); })}</div>
+          <small className="muted" style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>Toque num serviço para escolher ou trocar o horário dele.</small></div>}
+
+        <div className="field"><span>{uAtiva ? `Horários para ${nomeU(uAtiva)} em ${fmtDate(data)}` : `Horários livres em ${fmtDate(data)}`}</span>
           {free.length
-            ? <div className="slots">{free.map((x) => <button key={x} className={`slot ${x === horaOk ? "sel" : ""}`} onClick={() => setHora(x)}>{x}</button>)}</div>
+            ? <div className="slots">{free.map((x) => <button key={x} className={`slot ${x === selHora ? "sel" : ""}`} onClick={() => escolherHora(x)}>{x}</button>)}</div>
             : <p className="muted">{isOpen(f, data) ? "Sem horários livres neste dia." : "Fechado neste dia."} Escolha outro dia no calendário.</p>}
         </div>
 
         <div className="card" style={{ background: "var(--surface-2)", border: 0, padding: 12 }}>
           <div className="row" style={{ justifyContent: "space-between" }}>
-            <span>{nomes}{horaOk && <> · <b>{fmtDate(data)}, {horaOk}</b></>}</span><b className="price">{precoTxt(total)}{total.a_combinar && total.preco > 0 ? " + " + brl(total.preco) : ""}</b>
+            <span>{nomes}{!multi && horaOk && <> · <b>{fmtDate(data)}, {horaOk}</b></>}</span><b className="price">{precoTxt(total)}{total.a_combinar && total.preco > 0 ? " + " + brl(total.preco) : ""}</b>
           </div>
-          {(escolhidos.length > 1 || q(svc.id) > 1) && <div className="muted" style={{ fontSize: ".82rem" }}>Tempo total: {total.dur_a_combinar ? `a combinar (reserva ${fmtDur(dur)})` : fmtDur(dur)}</div>}
+          {(escolhidos.length > 1 || q(svc.id) > 1) && <div className="muted" style={{ fontSize: ".82rem" }}>{multi ? `${unidades.length} agendamentos, um em cada horário escolhido.` : `Tempo total: ${total.dur_a_combinar ? `a combinar (reserva ${fmtDur(dur)})` : fmtDur(dur)}`}</div>}
         </div></>}
         {escolhido && combinar && !own && !editar && (
           <div className="payinfo"><span>{total.a_combinar && total.dur_a_combinar ? <>O preço e o tempo são <b>a combinar</b>.</> : total.a_combinar ? <>O preço é <b>a combinar</b>.</> : <>O tempo do serviço é <b>a combinar</b>.</>} O horário fica reservado até o profissional confirmar. Depois de pedir, mande uma mensagem pelo WhatsApp para combinar.</span></div>
@@ -242,8 +314,8 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
         )}
         <div className="row" style={{ justifyContent: "flex-end" }}>
           <button className="btn" onClick={fechar}>Voltar</button>
-          <button className="btn primary" onClick={confirmar} disabled={!horaOk || enviando}>
-            {enviando ? "Salvando…" : editar ? "Salvar novo horário" : ex > 0 ? "Reservar e pagar" : combinar && !own ? "Pedir horário" : "Confirmar agendamento"}
+          <button className="btn primary" onClick={confirmar} disabled={(multi ? !prontos : !horaOk) || enviando}>
+            {enviando ? "Salvando…" : multi && !prontos ? `Escolha os horários (${unidades.filter((u) => tempos[u.k]).length}/${unidades.length})` : editar ? "Salvar novo horário" : ex > 0 ? "Reservar e pagar" : combinar && !own ? "Pedir horário" : "Confirmar agendamento"}
           </button>
         </div>
       </div>

@@ -73,7 +73,6 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
     setEnvCli(false);
     if (error) { app.toast(msgErro(error)); return; }
     setSouCli(!souCli);
-    app.toast(souCli ? `Pronto, ${p!.nome} saiu de Meus profissionais.` : `Pronto! Você aparece na lista de clientes de ${p!.nome}, e ${p!.nome} aparece em Meus profissionais.`);
   }
   const svc = p.servicos.find((s) => s.id === svcId) || p.servicos[0];
   const free = svc && data ? slots(p, data, svc.duracao, oc) : [];
@@ -108,7 +107,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
             <div className="pavatar"><Avatar id={p.id} nome={p.nome} foto={p.foto} size={96} /></div>
             <div><h1 style={{ fontSize: "1.8rem" }}>{p.nome}</h1>
               <div className="row" style={{ gap: 6, marginTop: 6 }}>{p.categorias.map((c) => <span key={c} className="chip cat">{c}</span>)}
-                {!dono && <button className={"btn sm" + (souCli ? " souok" : "")} disabled={envCli} aria-pressed={souCli} onClick={marcarCliente}>{souCli ? "✓ Sou cliente" : "Sou cliente"}</button>}{dono && <span className="chip">Esta é a sua página</span>}</div></div>
+                {!dono && <button className={"btn sm" + (souCli ? " souok" : "")} disabled={envCli} aria-pressed={souCli} onClick={marcarCliente}>{souCli ? "✓ Sou cliente" : "Se tornar cliente"}</button>}{dono && <span className="chip">Esta é a sua página</span>}</div></div>
             <p>{p.descricao}</p>
             <div className="stack" style={{ gap: 4, fontSize: ".92rem" }}>
               {logado

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useApp } from "./App";
 import { Avatar, Ico } from "./ui";
@@ -16,9 +17,16 @@ export function Cabecalho() {
     else if (app.fornecedor) links.push(["/painel", "Agenda"], [`/f/${app.fornecedor.slug}`, <><Avatar id={app.fornecedor.id} nome={app.fornecedor.nome} foto={app.fornecedor.foto} size={22} />{app.fornecedor.nome}</>], ["/", "Buscar"]);
   } else links.push(["/", "Buscar"]);
   const inicio = app.uid && app.perfil ? (app.modoCliente ? "/agenda" : "/painel") : "/";
+  // guarda a última página usada em cada modo, para voltar a ela ao trocar
+  const modoAtual = app.modoCliente ? "cliente" : "fornecedor";
+  useEffect(() => {
+    if (!app.uid || path === "/entrar") return;
+    try { sessionStorage.setItem("pagina:" + modoAtual, path + window.location.search); } catch { /* sem armazenamento */ }
+  }, [path, modoAtual, app.uid]);
   const trocar = () => {
     const m = app.modoCliente ? "fornecedor" : "cliente";
-    app.setModo(m); router.push(m === "cliente" ? "/agenda" : "/painel");
+    let volta = ""; try { volta = sessionStorage.getItem("pagina:" + m) || ""; } catch { /* */ }
+    app.setModo(m); router.push(volta || (m === "cliente" ? "/agenda" : "/painel"));
     app.toast(m === "cliente" ? "Agora você está usando o app como cliente." : "Agora você está usando o app como profissional.");
   };
   return (

@@ -24,13 +24,15 @@ export function AbaGestao({ p, aba, novo }: { p: Fornecedor; aba: string; novo: 
   const [rs, setRs] = useState<Reserva[] | null>(null);
   const [clis, setClis] = useState<Record<string, Perfil>>({});
   const [vinc, setVinc] = useState<string[]>([]);
+  const [rem, setRem] = useState<Removido[]>([]);
   useEffect(() => {
     (async () => {
       try {
         const r = await reservasDoFornecedor(p.id);
         const { data: v } = await supa().from("vinculos").select("cliente_id").eq("fornecedor_id", p.id);
         const vs = (v || []).map((x: { cliente_id: string }) => x.cliente_id);
-        setClis(await perfisPorIds([...r.map((x) => x.cliente_id || ""), ...vs])); setVinc(vs); setRs(r);
+        const { data: rm } = await supa().from("clientes_removidos").select("chave, nome, voltou").eq("fornecedor_id", p.id);
+        setClis(await perfisPorIds([...r.map((x) => x.cliente_id || ""), ...vs])); setVinc(vs); setRem((rm || []) as Removido[]); setRs(r);
       }
       catch (e) { app.toast(msgErro(e)); setRs([]); }
     })();
@@ -42,12 +44,27 @@ export function AbaGestao({ p, aba, novo }: { p: Fornecedor; aba: string; novo: 
   if (!rs) return <Carregando />;
   if (aba === "perfil") return <AbaPerfil p={p} rs={rs} />;
   if (aba === "agenda") return <AbaHorarios p={p} rs={rs} />;
-  return <AbaClientes p={p} rs={rs} clis={clis} vinc={vinc} />;
+  return <AbaClientes p={p} rs={rs} clis={clis} vinc={vinc} rem={rem} setRem={setRem} />;
 }
 
+type Removido = { chave: string; nome: string; voltou: boolean };
+
 type LinhaCli = { key: string; c?: Perfil; nome: string; tel: string; feitos: number; gasto: number; ultimo: string | null; proximo: Reserva | null };
-function AbaClientes({ p, rs, clis, vinc }: { p: Fornecedor; rs: Reserva[]; clis: Record<string, Perfil>; vinc: string[] }) {
-  const app = useApp(); const [q, setQ] = useState("");
+function AbaClientes({ p, rs, clis, vinc, rem, setRem }: { p: Fornecedor; rs: Reserva[]; clis: Record<string, Perfil>; vinc: string[]; rem: Removido[]; setRem: (r: Removido[]) => void }) {
+  const app = useApp(); const [q, setQ] = useState(""); const [conf, setConf] = useState<string | null>(null);
+  const fora = new Set(rem.map((x) => x.chave));
+  async function excluir(r: LinhaCli) {
+    const { error } = await supa().from("clientes_removidos").upsert({ fornecedor_id: p.id, chave: r.key, nome: r.nome, voltou: false });
+    if (error) { app.toast(msgErro(error)); return; }
+    setRem([...rem.filter((x) => x.chave !== r.key), { chave: r.key, nome: r.nome, voltou: false }]); setConf(null);
+  }
+  async function decidir(x: Removido, volta: boolean) {
+    const q = supa().from("clientes_removidos");
+    const { error } = volta ? await q.delete().eq("fornecedor_id", p.id).eq("chave", x.chave) : await q.update({ voltou: false }).eq("fornecedor_id", p.id).eq("chave", x.chave);
+    if (error) { app.toast(msgErro(error)); return; }
+    setRem(volta ? rem.filter((y) => y.chave !== x.chave) : rem.map((y) => (y.chave === x.chave ? { ...y, voltou: false } : y)));
+  }
+  const voltaram = rem.filter((x) => x.voltou);
   const map: Record<string, LinhaCli> = {};
   // quem marcou "Sou cliente" aparece mesmo sem agendamento
   vinc.forEach((id) => { const c = clis[id]; if (c) map["c:" + id] = { key: "c:" + id, c, nome: c.nome, tel: c.telefone, feitos: 0, gasto: 0, ultimo: null, proximo: null }; });
@@ -59,12 +76,16 @@ function AbaClientes({ p, rs, clis, vinc }: { p: Fornecedor; rs: Reserva[]; clis
     if (isPast(b)) { r.feitos++; r.gasto += Number(b.preco); if (!r.ultimo || b.data > r.ultimo) r.ultimo = b.data; }
     else if (!r.proximo || b.data + b.hora < r.proximo.data + r.proximo.hora) r.proximo = b;
   });
-  const all = Object.values(map).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const all = Object.values(map).filter((r) => !fora.has(r.key)).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   const qq = q.trim().toLowerCase();
   const list = qq ? all.filter((r) => r.nome.toLowerCase().includes(qq) || digits(r.tel).includes(digits(qq) || "#")) : all;
   return <>
     <div className="secthead" style={{ marginBottom: 12 }}><h2>Meus clientes <span className="muted" style={{ fontWeight: 400, fontSize: "1rem" }}>({all.length})</span></h2>
       <input type="search" placeholder="Buscar por nome ou telefone" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 280 }} /></div>
+    {voltaram.map((x) => <div key={x.chave} className="card voltou">
+      <span><b>{map[x.chave]?.nome || x.nome || "Um cliente"}</b> que você tirou da lista agendou de novo. Quer colocar de volta na sua lista de clientes?</span>
+      <div className="row" style={{ gap: 6 }}><button className="btn sm primary" onClick={() => decidir(x, true)}>Voltar para a lista</button><button className="btn sm" onClick={() => decidir(x, false)}>Manter fora</button></div>
+    </div>)}
     {list.length ? <div className="clist">{list.map((r) => (
       <details key={r.key} className="card cbar">
         <summary>
@@ -77,7 +98,10 @@ function AbaClientes({ p, rs, clis, vinc }: { p: Fornecedor; rs: Reserva[]; clis
           <div className="muted" style={{ fontSize: ".85rem" }}>{!r.c && <span className="chip" style={{ marginRight: 6 }}>Sem cadastro</span>}{[r.c?.profissao, r.tel, r.c?.cidade ? r.c.cidade + "/" + r.c.uf : ""].filter(Boolean).join(" · ")}</div>
           <div className="cstats"><span><small>Atendimentos</small><b>{r.feitos}</b></span><span><small>Último</small><b>{r.ultimo ? fmtBR(r.ultimo) : "—"}</b></span>
             <span><small>Próximo</small><b>{r.proximo ? fmtDate(r.proximo.data) + ", " + r.proximo.hora : "—"}</b></span><span><small>Total gasto</small><b className="price">{brl(r.gasto)}</b></span></div>
-          <div className="row" style={{ gap: 6 }}><WaBtn tel={r.tel} msg={`Olá, ${r.nome.split(" ")[0]}! Aqui é ${p.nome}.`} /></div>
+          <div className="row" style={{ gap: 6 }}><WaBtn tel={r.tel} msg={`Olá, ${r.nome.split(" ")[0]}! Aqui é ${p.nome}.`} />
+            {conf === r.key ? <><span className="muted" style={{ fontSize: ".85rem" }}>Tirar da lista? O histórico continua na agenda.</span>
+              <button className="btn sm danger" onClick={() => excluir(r)}>Sim, excluir</button><button className="btn sm" onClick={() => setConf(null)}>Não</button></>
+              : <button className="btn sm danger" onClick={() => setConf(r.key)}>Excluir cliente</button>}</div>
         </div>
       </details>))}</div>
       : <div className="empty">{qq ? "Nenhum cliente encontrado com essa busca." : "Seus clientes aparecem aqui assim que fizerem o primeiro agendamento."}</div>}
@@ -86,18 +110,10 @@ function AbaClientes({ p, rs, clis, vinc }: { p: Fornecedor; rs: Reserva[]; clis
 
 function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
   const app = useApp(); const router = useRouter();
-  const novoSvc = (): Servico => ({ id: crypto.randomUUID(), fornecedor_id: p.id, nome: "", descricao: "", duracao: 60, preco: 0, a_combinar: false, dur_a_combinar: false, ordem: 0 });
-  const [draft, setDraft] = useState<Servico[] | null>(novo ? [...p.servicos.map((s) => ({ ...s })), novoSvc()] : null);
-  // ao adicionar um serviço, leva a tela até a caixa de nome dele
-  const [focar, setFocar] = useState<string | null>(novo ? "ultimo" : null);
-  const adicionar = (base: Servico[]) => { const n = novoSvc(); setDraft([...base, n]); setFocar(n.id); };
-  useEffect(() => {
-    if (!focar || !draft) return;
-    const id = focar === "ultimo" ? draft[draft.length - 1]?.id : focar;
-    const el = document.querySelector<HTMLInputElement>(`input[data-svc="${id}"]`);
-    if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.focus({ preventScroll: true }); }
-    setFocar(null);
-  }, [focar, draft]);
+  const [draft, setDraft] = useState<Servico[] | null>(null);
+  /** janela de novo serviço: "salvar" grava direto; "lista" só junta na lista que está sendo editada */
+  const [janela, setJanela] = useState<"salvar" | "lista" | null>(novo ? "salvar" : null);
+  const mover = (i: number, d: number) => { const l = draft!.slice(); const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; setDraft(l); };
   const [env, setEnv] = useState(false);
   useEffect(() => { if (novo) router.replace(`/f/${p.slug}?aba=servicos`, { scroll: false }); }, [novo, router]);
   const upd = (id: string, k: keyof Servico, v: string | number | boolean) => setDraft(draft!.map((s) => (s.id === id ? { ...s, [k]: k === "nome" || k === "descricao" || k === "a_combinar" || k === "dur_a_combinar" ? v : Number(v) || 0 } : s)));
@@ -105,11 +121,7 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
 
   async function salvar() {
     if (!draft) return;
-    if (draft.some((s) => !s.nome.trim())) { app.toast("Dê um nome para cada serviço."); return; }
-    if (draft.some((s) => s.duracao < 5)) { app.toast("Informe a duração de cada serviço."); return; }
-    if (draft.some((s) => s.duracao > 720)) { app.toast("A duração máxima é de 12 horas."); return; }
-    const curto = draft.find((s) => s.duracao < p.dur_min);
-    if (curto) { app.toast(`"${curto.nome.trim()}" é mais curto que o seu tempo mínimo de serviço (${fmtDur(p.dur_min)}). Mude a duração ou o tempo mínimo em Dias e horários.`); return; }
+    const erro = conferirServicos(draft, p.dur_min); if (erro) { app.toast(erro); return; }
     setEnv(true);
     try {
       const fora = p.servicos.filter((s) => !draft.find((d) => d.id === s.id)).map((s) => s.id);
@@ -124,7 +136,7 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
 
   if (draft) return (
     <div className="card stack"><div className="secthead"><h3>Editando serviços</h3></div>
-      <div className="tablewrap"><table className="svcs edit"><thead><tr><th>Serviço</th><th style={{ width: 190 }}>Duração</th><th style={{ width: 170 }}>Preço (R$)</th><th style={{ width: 60 }} /></tr></thead><tbody>
+      <div className="tablewrap"><table className="svcs edit"><thead><tr><th>Serviço</th><th style={{ width: 190 }}>Duração</th><th style={{ width: 170 }}>Preço (R$)</th><th style={{ width: 120 }}>Ordem</th></tr></thead><tbody>
         {draft.map((s, i) => <tr key={s.id}>
           <td><input aria-label="Nome do serviço" data-svc={s.id} placeholder="Nome do serviço" value={s.nome} onChange={(e) => upd(s.id, "nome", e.target.value)} />
             <textarea aria-label="Descrição do serviço" className="svcdesc" rows={2} maxLength={300} placeholder="Descrição (opcional): o que está incluso, observações…" value={s.descricao || ""} onChange={(e) => upd(s.id, "descricao", e.target.value)} /></td>
@@ -136,19 +148,70 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
           <td><div className="stack" style={{ gap: 4 }}>
             {!s.a_combinar && <input type="number" min="0" step="0.01" aria-label="Preço" value={s.preco} onChange={(e) => upd(s.id, "preco", e.target.value)} />}
             <label className="row" style={{ gap: 6, flexWrap: "nowrap", fontSize: ".85rem" }}><input type="checkbox" checked={s.a_combinar} onChange={(e) => upd(s.id, "a_combinar", e.target.checked)} />A combinar</label></div></td>
-          <td><button className="btn sm danger" aria-label="Remover" onClick={() => setDraft(draft.filter((x) => x.id !== s.id))}>✕</button></td></tr>)}
+          <td><div className="svcord">
+            <button className="btn sm" aria-label="Subir" title="Subir" disabled={i === 0} onClick={() => mover(i, -1)}>↑</button>
+            <button className="btn sm" aria-label="Descer" title="Descer" disabled={i === draft.length - 1} onClick={() => mover(i, 1)}>↓</button>
+            <button className="btn sm danger" aria-label="Remover" title="Remover" onClick={() => setDraft(draft.filter((x) => x.id !== s.id))}>✕</button></div></td></tr>)}
       </tbody></table></div>
-      <div className="row"><button className="btn" onClick={() => adicionar(draft)}>+ Adicionar serviço</button></div>
+      <p className="muted" style={{ fontSize: ".85rem", margin: 0 }}>Use as setas ↑ ↓ para escolher a ordem em que os serviços aparecem na sua página.</p>
+      <div className="row"><button className="btn" onClick={() => setJanela("lista")}>+ Adicionar serviço</button></div>
       <div className="row"><button className="btn primary" onClick={salvar} disabled={env}>{env ? "Salvando…" : "Salvar serviços"}</button><button className="btn" onClick={() => setDraft(null)}>Cancelar</button></div>
+      {janela && <NovoServico p={p} fechar={() => setJanela(null)} pronto={async (n) => { setDraft([...draft, n]); setJanela(null); }} />}
     </div>
   );
   return (
     <div className="card stack"><div className="secthead"><h3>Serviços e preços</h3>
-      <div className="row"><button className="btn sm primary" onClick={() => adicionar(p.servicos.map((s) => ({ ...s })))}>+ Adicionar serviço</button><button className="btn sm" onClick={() => setDraft(p.servicos.map((s) => ({ ...s })))}>Editar serviços</button></div></div><Lock />
+      <div className="row"><button className="btn sm primary" onClick={() => setJanela("salvar")}>+ Adicionar serviço</button><button className="btn sm" onClick={() => setDraft(p.servicos.map((s) => ({ ...s })))}>Editar serviços</button></div></div><Lock />
       {!p.servicos.length ? <div className="empty">Nenhum serviço cadastrado ainda. Clique em <b>+ Adicionar serviço</b> para criar o primeiro, com nome, duração e preço (ou preço a combinar).</div> : (
         <div className="tablewrap"><table className="svcs"><thead><tr><th>Serviço</th><th>Duração</th><th>Preço</th>{p.pag_modo !== "nenhum" && <th>Cobrado antecipado</th>}</tr></thead><tbody>
           {p.servicos.map((s) => <tr key={s.id}><td>{s.nome}{s.descricao && <div className="muted svcd">{s.descricao}</div>}</td><td>{s.dur_a_combinar ? <>A combinar <span className="muted">(reserva {fmtDur(s.duracao)})</span></> : fmtDur(s.duracao)}</td><td className="price">{precoTxt(s)}</td>{p.pag_modo !== "nenhum" && <td className="price">{s.a_combinar || s.dur_a_combinar ? <span className="muted">Nada</span> : brl(exigido(p, s.preco))}</td>}</tr>)}
         </tbody></table></div>)}
+      {janela && <NovoServico p={p} fechar={() => setJanela(null)} pronto={async (n) => {
+        const { error } = await supa().from("servicos").insert({ id: n.id, fornecedor_id: p.id, nome: n.nome, descricao: n.descricao, duracao: n.duracao, preco: n.a_combinar ? 0 : n.preco, a_combinar: n.a_combinar, dur_a_combinar: n.dur_a_combinar, ordem: p.servicos.length });
+        if (error) { app.toast(msgErro(error)); return; }
+        setJanela(null); await app.recarregar(); app.toast("Serviço adicionado.");
+      }} />}
+    </div>
+  );
+}
+
+function conferirServicos(l: Servico[], durMin: number): string {
+  if (l.some((s) => !s.nome.trim())) return "Dê um nome para cada serviço.";
+  if (l.some((s) => s.duracao < 5)) return "Informe a duração de cada serviço.";
+  if (l.some((s) => s.duracao > 720)) return "A duração máxima é de 12 horas.";
+  const curto = l.find((s) => s.duracao < durMin);
+  if (curto) return `"${curto.nome.trim()}" é mais curto que o seu tempo mínimo de serviço (${fmtDur(durMin)}). Mude a duração ou o tempo mínimo em Dias e horários.`;
+  return "";
+}
+
+/** janela com os campos de um serviço novo */
+function NovoServico({ p, fechar, pronto }: { p: Fornecedor; fechar: () => void; pronto: (s: Servico) => Promise<void> }) {
+  const app = useApp();
+  const [s, setS] = useState<Servico>({ id: crypto.randomUUID(), fornecedor_id: p.id, nome: "", descricao: "", duracao: Math.max(60, p.dur_min), preco: 0, a_combinar: false, dur_a_combinar: false, ordem: 0 });
+  const [env, setEnv] = useState(false);
+  const h = Math.floor(s.duracao / 60), m = s.duracao % 60;
+  async function ok() {
+    const n = { ...s, nome: s.nome.trim(), descricao: (s.descricao || "").trim() };
+    const erro = conferirServicos([n], p.dur_min); if (erro) { app.toast(erro); return; }
+    setEnv(true); try { await pronto(n); } finally { setEnv(false); }
+  }
+  return (
+    <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) fechar(); }}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="nsTit">
+        <h2 id="nsTit" style={{ fontSize: "1.3rem" }}>Novo serviço</h2>
+        <label className="field"><span>Nome do serviço</span><input autoFocus value={s.nome} onChange={(e) => setS({ ...s, nome: e.target.value })} placeholder="Ex.: Corte masculino" /></label>
+        <label className="field"><span>Descrição (opcional)</span><textarea rows={3} maxLength={300} value={s.descricao || ""} onChange={(e) => setS({ ...s, descricao: e.target.value })} placeholder="O que está incluso, observações…" /></label>
+        <div className="field"><span>Duração</span>
+          <div className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
+            <select aria-label="Horas" value={h} onChange={(e) => setS({ ...s, duracao: Number(e.target.value) * 60 + m })}>{Array.from({ length: 13 }, (_, x) => <option key={x} value={x}>{x}h</option>)}</select>
+            <select aria-label="Minutos" value={m} onChange={(e) => setS({ ...s, duracao: h * 60 + Number(e.target.value) })}>{[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((x) => <option key={x} value={x}>{x}min</option>)}</select></div>
+          <label className="row" style={{ gap: 6, flexWrap: "nowrap", fontSize: ".9rem" }}><input type="checkbox" checked={s.dur_a_combinar} onChange={(e) => setS({ ...s, dur_a_combinar: e.target.checked })} />Duração a combinar</label>
+          {s.dur_a_combinar && <span className="muted" style={{ fontSize: ".8rem" }}>O tempo acima fica reservado na agenda.</span>}</div>
+        <div className="field"><span>Preço (R$)</span>
+          {!s.a_combinar && <input type="number" min="0" step="0.01" inputMode="decimal" value={s.preco || ""} placeholder="0,00" onChange={(e) => setS({ ...s, preco: Number(e.target.value) || 0 })} />}
+          <label className="row" style={{ gap: 6, flexWrap: "nowrap", fontSize: ".9rem" }}><input type="checkbox" checked={s.a_combinar} onChange={(e) => setS({ ...s, a_combinar: e.target.checked })} />Preço a combinar</label></div>
+        <div className="row"><button className="btn primary" onClick={ok} disabled={env}>{env ? "Salvando…" : "Adicionar serviço"}</button><button className="btn" onClick={fechar}>Cancelar</button></div>
+      </div>
     </div>
   );
 }

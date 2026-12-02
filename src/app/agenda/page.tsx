@@ -64,7 +64,7 @@ function AgendaCliente() {
           <div className="card stack"><h3>Meus profissionais</h3>
             {pids.length ? pids.map((id) => { const p = fs[id]; if (!p) return null; const n = rs.filter((b) => b.fornecedor_id === id && (vivo(b) || isPast(b)) && statusReal(b) !== "expirada" && statusReal(b) !== "cancelada").length; return (
               <div key={id} className="row" style={{ flexWrap: "nowrap" }}><Avatar id={p.id} nome={p.nome} foto={p.foto} size={38} />
-                <div style={{ minWidth: 0, flex: 1 }}><Link href={`/f/${p.slug}`}><b>{p.nome}</b></Link><div className="muted" style={{ fontSize: ".8rem" }}>{p.categoria} · {n} {n === 1 ? "atendimento" : "atendimentos"}</div></div>
+                <div style={{ minWidth: 0, flex: 1 }}><Link href={`/f/${p.slug}`}><b>{p.nome}</b></Link><div className="muted" style={{ fontSize: ".8rem" }}>{p.categorias.join(", ")} · {n} {n === 1 ? "atendimento" : "atendimentos"}</div></div>
                 <button className="btn sm" onClick={() => app.agendar({ fornecedorId: p.id })}>Agendar</button></div>); })
               : <p className="muted">Os profissionais com quem você agendar aparecem aqui.</p>}
           </div>

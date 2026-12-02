@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/components/App";
 import { Avatar, CalendarioMes, Carregando, Ico, WaBtn } from "@/components/ui";
-import { CALPLUS, PIN } from "@/components/icones";
+import { CALPLUS, PIN, WALOGO } from "@/components/icones";
 import { fornecedorPorSlug, ocupados as buscarOcupados } from "@/lib/dados";
 import { addDays, fmtDate, iso, today } from "@/lib/datas";
 import { brl, fmtDur, msgErro, precoTxt } from "@/lib/formato";
@@ -50,7 +50,13 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
   if (p === undefined) return <Carregando />;
   if (p === null) return <div className="empty">Profissional não encontrado. <Link href="/">Voltar à busca</Link></div>;
 
-  const mine = app.uid === p.dono_id;
+  const dono = app.uid === p.dono_id;
+  /** dono usando como profissional: gerencia a página e agenda clientes */
+  const mine = dono && !app.modoCliente;
+  /** dono usando como cliente: só vê a página, sem agendar */
+  const semAgendar = dono && app.modoCliente;
+  const logado = !!app.uid;
+  const pedirConta = () => app.aviso("Crie uma conta para continuar", "Para falar com o profissional e ver o endereço, crie sua conta grátis ou entre.", { icone: false, acao: { texto: "Criar conta / Entrar", href: "/entrar?volta=" + encodeURIComponent(`/f/${p.slug}`) } });
   const semServ = !p.servicos.length;
   const svc = p.servicos.find((s) => s.id === svcId) || p.servicos[0];
   const free = svc && data ? slots(p, data, svc.duracao, oc) : [];
@@ -84,16 +90,21 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
           <div className="card stack phead">
             <div className="pavatar"><Avatar id={p.id} nome={p.nome} foto={p.foto} size={96} /></div>
             <div><h1 style={{ fontSize: "1.8rem" }}>{p.nome}</h1>
-              <div className="row" style={{ gap: 6, marginTop: 6 }}><span className="chip cat">{p.categoria}</span>
-                {jaCliente && !mine && <span className="chip ok">Você já é cliente</span>}{mine && <span className="chip">Esta é a sua página</span>}</div></div>
+              <div className="row" style={{ gap: 6, marginTop: 6 }}>{p.categorias.map((c) => <span key={c} className="chip cat">{c}</span>)}
+                {jaCliente && !dono && <span className="chip ok">Você já é cliente</span>}{dono && <span className="chip">Esta é a sua página</span>}</div></div>
             <p>{p.descricao}</p>
             <div className="stack" style={{ gap: 4, fontSize: ".92rem" }}>
-              <span><b>Local:</b> {p.endereco} · {p.cidade}/{p.uf}</span>
-              <span className="row" style={{ gap: 8 }}><span><b>Telefone:</b> {p.telefone}</span><WaBtn tel={p.telefone} msg={`Olá! Vi seu perfil no ${MARCA.nome} e gostaria de mais informações.`} /></span>
+              {logado
+                ? <><span><b>Local:</b> {p.endereco ? p.endereco + " · " : ""}{p.cidade}/{p.uf}</span>
+                  <span className="row" style={{ gap: 8 }}><span><b>Telefone:</b> {p.telefone}</span><WaBtn tel={p.telefone} msg={`Olá! Vi seu perfil no ${MARCA.nome} e gostaria de mais informações.`} /></span></>
+                : <><span><b>Local:</b> {p.cidade}/{p.uf}</span>
+                  <span className="row" style={{ gap: 8 }}><span><b>Telefone:</b> <span className="tapado">(••) • ••••-••••</span></span>
+                    <button className="btn sm wa" onClick={pedirConta}><Ico svg={WALOGO} />WhatsApp</button></span>
+                  <span className="muted" style={{ fontSize: ".82rem" }}>Entre na sua conta para ver o telefone e o endereço.</span></>}
             </div>
             <div className="row">
-              {!semServ && <button className="btn primary" onClick={() => app.agendar({ fornecedorId: p.id })}><Ico svg={CALPLUS} />{mine ? "Agendar cliente" : "Agendar"}</button>}
-              {temMapa && <a className="btn" href={mapsUrl(p)} target="_blank" rel="noopener"><Ico svg={PIN} />Como chegar</a>}
+              {!semServ && !semAgendar && <button className="btn primary" onClick={() => app.agendar({ fornecedorId: p.id })}><Ico svg={CALPLUS} />{mine ? "Agendar cliente" : "Agendar"}</button>}
+              {temMapa && logado && <a className="btn" href={mapsUrl(p)} target="_blank" rel="noopener"><Ico svg={PIN} />Como chegar</a>}
             </div>
           </div>
 
@@ -119,7 +130,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
                         <svg className="chev" width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg><span>{sv.nome}</span>
                       </button>
                       <span className="price">{precoTxt(sv)}</span>
-                      {mine
+                      {semAgendar ? null : mine
                         ? <button className="btn sm primary icon" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: sv.id })} aria-label={`Agendar cliente em ${sv.nome}`} title="Agendar cliente"><Ico svg={CALPLUS} /></button>
                         : <button className="btn sm primary" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: sv.id })}>Agendar</button>}
                     </div>
@@ -136,6 +147,9 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
         </div>
 
         <aside className="stack">
+          {semAgendar ? (
+            <div className="card stack"><h3>Esta é a sua página</h3><p className="muted">Você está usando o app como cliente, então não aparece a opção de agendar aqui. Para agendar clientes, toque em <b>Usar como profissional</b> no topo.</p></div>
+          ) : <>
           {semServ ? (
             <div className="card stack"><h3>Agenda</h3><p className="muted">{mine ? "Cadastre seu primeiro serviço para começar a receber agendamentos." : "Este profissional ainda não cadastrou serviços para agendamento."}</p>
               {mine && <button className="btn primary" onClick={irServicos}>+ Adicionar serviço</button>}</div>
@@ -153,12 +167,14 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
               <p className="muted" style={{ fontSize: ".82rem" }}>{mine ? "Você pode agendar clientes do app ou pessoas sem cadastro." : pagTexto(p) + ". " + remTexto(p) + "."}</p>
             </div>
           )}
-          <div className="card stack"><h3>Horário de atendimento</h3>
+          </>}
+          <details className="card hbar">
+            <summary><span>Horário de atendimento</span><svg className="chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></summary>
             <div className="hours">{ORDEM.map((d) => { const h = p.horarios[String(d)]; return [
               <span key={"n" + d}>{DIAS_LONG[d]}</span>,
               <span key={"h" + d} className={`c ${h?.ativo ? "" : "muted"}`}>{h?.ativo ? <>{h.inicio} – {h.fim}{h.pausaIni && h.pausaFim && <span className="muted"> (pausa {h.pausaIni}–{h.pausaFim})</span>}</> : "Fechado"}</span>,
             ]; })}</div>
-          </div>
+          </details>
         </aside>
       </div>
     </>

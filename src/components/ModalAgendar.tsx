@@ -4,7 +4,8 @@ import { useApp } from "./App";
 import { CalendarioMes, Carregando } from "./ui";
 import { fornecedorPorId, ocupados as buscarOcupados, perfisPorIds, reservasDoFornecedor, rpc } from "@/lib/dados";
 import { addDays, fmtDate, iso, today } from "@/lib/datas";
-import { brl, fmtDur, msgErro, precoTxt } from "@/lib/formato";
+import { brl, digits, fmtDur, msgErro, precoTxt, waUrl } from "@/lib/formato";
+import { MARCA } from "@/config/marca";
 import { exigido, isOpen, nextFree, slots } from "@/lib/regras";
 import { PRAZO_MIN } from "@/lib/constantes";
 import { supa } from "@/lib/supabase/client";
@@ -95,7 +96,12 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
         p_avulso_nome: avulso ? avNome.trim() : null, p_avulso_tel: avulso ? avTel.trim() : null,
       });
       await app.recarregar();
-      if (r.status === "pendente") { abrirPagamento({ ...r, exigido: Number(r.exigido), preco: Number(r.preco), pago: Number(r.pago) }, f); }
+      if (r.status === "pendente" && r.a_combinar) {
+        fechar();
+        const msg = `Olá! Pedi um horário pelo ${MARCA.nome}: ${svc.nome}, ${fmtDate(data)} às ${horaOk}. Podemos combinar o valor?`;
+        app.aviso("Pedido enviado", `${svc.nome} em ${fmtDate(data)} às ${horaOk}. O preço é a combinar: o horário fica reservado até ${f.nome} confirmar. Mande uma mensagem pelo WhatsApp para combinar o valor.`,
+          digits(f.telefone).length >= 10 ? { acao: { texto: "Mandar mensagem no WhatsApp", href: waUrl(f.telefone, msg), wa: true } } : undefined);
+      } else if (r.status === "pendente") { abrirPagamento({ ...r, exigido: Number(r.exigido), preco: Number(r.preco), pago: Number(r.pago) }, f); }
       else { fechar(); app.aviso("Agendamento confirmado", `${svc.nome} em ${fmtDate(data)} às ${horaOk}.`); }
     } catch (e) {
       app.toast(msgErro(e));
@@ -158,6 +164,9 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
             <span>{svc.nome}{horaOk && <> · <b>{fmtDate(data)}, {horaOk}</b></>}</span><b className="price">{precoTxt(svc)}</b>
           </div>
         </div>
+        {svc.a_combinar && !own && !editar && (
+          <div className="payinfo"><span>O preço deste serviço é <b>a combinar</b>. O horário fica reservado até o profissional confirmar. Depois de pedir, mande uma mensagem pelo WhatsApp para combinar o valor.</span></div>
+        )}
         {ex > 0 && !editar && (
           <div className="payinfo"><span>
             {f.pag_modo === "integral"
@@ -169,7 +178,7 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
         <div className="row" style={{ justifyContent: "flex-end" }}>
           <button className="btn" onClick={fechar}>Voltar</button>
           <button className="btn primary" onClick={confirmar} disabled={!horaOk || enviando}>
-            {enviando ? "Salvando…" : editar ? "Salvar novo horário" : ex > 0 ? "Reservar e pagar" : "Confirmar agendamento"}
+            {enviando ? "Salvando…" : editar ? "Salvar novo horário" : ex > 0 ? "Reservar e pagar" : svc.a_combinar && !own ? "Pedir horário" : "Confirmar agendamento"}
           </button>
         </div>
       </div>

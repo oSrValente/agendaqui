@@ -350,3 +350,19 @@ input[type=checkbox],input[type=radio]{width:auto}
   table.svcs.edit td:first-child{grid-column:1/-1}
 }
 table.svcs.edit select{padding-inline:6px 2px}
+.ou{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.85rem}
+.ou::before,.ou::after{content:"";flex:1;height:1px;background:var(--line)}
+.catpick{display:flex;flex-wrap:wrap;gap:6px}
+.catpick label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;font-size:.88rem;background:var(--surface)}
+.catpick label.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.hbar{padding:0}
+.hbar summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px;cursor:pointer;font-family:var(--f-display);font-weight:600;font-size:1.05rem}
+.hbar summary::-webkit-details-marker{display:none}
+.hbar .chev{transition:transform .15s;color:var(--muted)}
+.hbar[open] .chev{transform:rotate(180deg)}
+.hbar .hours{padding:0 16px 14px}
+.tapado{letter-spacing:.04em;color:var(--muted)}
+/* iPhone: campo de data não pode passar da largura do quadro */
+input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block;min-height:2.4em;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+.search .field{min-width:0}

@@ -44,11 +44,11 @@ export default function Busca() {
     if (!lista) return null;
     const qq = q.trim().toLowerCase();
     const out: React.ReactNode[] = [];
-    for (const p of lista.filter((p) => !qq || p.nome.toLowerCase().includes(qq) || p.categoria.toLowerCase().includes(qq) || p.servicos.some((s) => s.nome.toLowerCase().includes(qq)))) {
+    for (const p of lista.filter((p) => !qq || p.nome.toLowerCase().includes(qq) || p.categorias.some((c) => c.toLowerCase().includes(qq)) || p.servicos.some((s) => s.nome.toLowerCase().includes(qq)))) {
       const head = (
         <><div className="pcover" style={coverStyle(p)} /><div className="head"><Avatar id={p.id} nome={p.nome} foto={p.foto} />
           <div className="meta"><h3><Link href={`/f/${p.slug}`}>{p.nome}</Link></h3>
-            <div className="row" style={{ gap: 6, marginTop: 4 }}><span className="chip cat">{p.categoria}</span><span className="muted" style={{ fontSize: ".85rem" }}>{p.cidade} · {p.uf}</span></div></div></div></>
+            <div className="row" style={{ gap: 6, marginTop: 4 }}>{p.categorias.slice(0, 2).map((c) => <span key={c} className="chip cat">{c}</span>)}{p.categorias.length > 2 && <span className="chip">+{p.categorias.length - 2}</span>}<span className="muted" style={{ fontSize: ".85rem" }}>{p.cidade} · {p.uf}</span></div></div></div></>
       );
       const svc = (qq && p.servicos.find((s) => s.nome.toLowerCase().includes(qq))) || servicoMaisCurto(p);
       if (!svc) {

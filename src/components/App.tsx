@@ -20,6 +20,8 @@ type Sessao = {
   precisaCompletar: boolean;
 };
 
+export type AvisoExtra = { acao?: { texto: string; href: string; wa?: boolean }; icone?: boolean };
+
 type Ctx = Sessao & {
   modo: "cliente" | "fornecedor";
   modoCliente: boolean;
@@ -30,7 +32,8 @@ type Ctx = Sessao & {
   tick: number;
   recarregar: () => Promise<void>;
   toast: (m: string) => void;
-  aviso: (titulo: string, texto: string) => void;
+  /** janela de aviso; `acao` mostra um botão extra (link) e `icone` false tira o sinal de ok */
+  aviso: (titulo: string, texto: string, extra?: AvisoExtra) => void;
   agendar: (o: AgendarOpts) => void;
   pagar: (r: Reserva, f?: Fornecedor) => void;
   verFoto: (f: Fornecedor, fotos: { url: string; categoria: string }[], i: number) => void;
@@ -57,7 +60,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [versao, setVersao] = useState(0);
   const [tick, setTick] = useState(0);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const [avisoSt, setAviso] = useState<{ titulo: string; texto: string } | null>(null);
+  const [avisoSt, setAviso] = useState<{ titulo: string; texto: string; extra?: AvisoExtra } | null>(null);
   const [agendarSt, setAgendar] = useState<AgendarOpts | null>(null);
   const [pagarSt, setPagar] = useState<{ r: Reserva; f: Fornecedor } | null>(null);
   const [fotoSt, setFoto] = useState<{ f: Fornecedor; fotos: { url: string; categoria: string }[]; i: number } | null>(null);
@@ -67,7 +70,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToastMsg(m); if (toastT.current) clearTimeout(toastT.current);
     toastT.current = setTimeout(() => setToastMsg(null), 3500);
   }, []);
-  const aviso = useCallback((titulo: string, texto: string) => { setToastMsg(null); setAviso({ titulo, texto }); }, []);
+  const aviso = useCallback((titulo: string, texto: string, extra?: AvisoExtra) => { setToastMsg(null); setAviso({ titulo, texto, extra }); }, []);
 
   const carregar = useCallback(async () => {
     const { data: { user } } = await supa().auth.getUser();
@@ -164,9 +167,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       {avisoSt && (
         <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) setAviso(null); }}>
           <div className="modal aviso" role="alertdialog" aria-modal="true" aria-labelledby="avTitle" aria-describedby="avText">
-            <div className="avok" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg></div>
+            {avisoSt.extra?.icone !== false && <div className="avok" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg></div>}
             <h2 id="avTitle">{avisoSt.titulo}</h2><p id="avText">{avisoSt.texto}</p>
-            <button className="btn primary" autoFocus onClick={() => setAviso(null)}>OK</button>
+            {avisoSt.extra?.acao
+              ? <div className="row" style={{ justifyContent: "center" }}>
+                  <a className={"btn primary" + (avisoSt.extra.acao.wa ? " wa" : "")} href={avisoSt.extra.acao.href} autoFocus onClick={() => setAviso(null)} {...(avisoSt.extra.acao.wa ? { target: "_blank", rel: "noopener" } : {})}>{avisoSt.extra.acao.texto}</a>
+                  <button className="btn" onClick={() => setAviso(null)}>Agora não</button></div>
+              : <button className="btn primary" autoFocus onClick={() => setAviso(null)}>OK</button>}
           </div>
         </div>
       )}

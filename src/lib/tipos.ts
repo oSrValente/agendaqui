@@ -11,6 +11,7 @@ export type Fornecedor = {
   endereco: string; descricao: string; telefone: string; foto: string; capa: string; maps_link: string;
   geo_lat: number | null; geo_lng: number | null; horarios: Horarios; bloqueios: string[];
   pag_modo: PagModo; pag_percentual: number; pix: string; rem_permite: boolean; rem_horas: number; port_cats: string[];
+  categorias: string[]; intervalo: number; dur_min: number;
   servicos: Servico[]; portfolio: Foto[];
 };
 

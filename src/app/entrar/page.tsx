@@ -6,7 +6,7 @@ import { Carregando, Ico } from "@/components/ui";
 import { ALOGO, GLOGO } from "@/components/icones";
 import { rpc } from "@/lib/dados";
 import { today } from "@/lib/datas";
-import { buscaGoogle, cpfValido, digits, emailValido, mascaraCPF, msgErro } from "@/lib/formato";
+import { buscaGoogle, cnpjValido, cpfValido, digits, emailValido, mascaraCPF, msgErro } from "@/lib/formato";
 import { CATS, LOGIN_APPLE, LOGIN_GOOGLE, MAPSRE, UFN } from "@/lib/constantes";
 import { useCidades } from "@/lib/cidades";
 import { supa } from "@/lib/supabase/client";
@@ -66,8 +66,9 @@ function Entrar() {
       if (f.senha.length < 6) er.push("A senha precisa ter pelo menos 6 caracteres.");
     }
     if (digits(f.tel).length < 10 || digits(f.tel).length > 11) er.push("Digite o telefone com DDD.");
-    if (!cpfValido(f.cpf)) er.push("CPF inválido. Confira os números.");
-    if (!f.nasc) er.push("Informe a data de nascimento.");
+    const cnpj = digits(f.cpf).length === 14;
+    if (cnpj ? !cnpjValido(f.cpf) : !cpfValido(f.cpf)) er.push(cnpj ? "CNPJ inválido. Confira os números." : "CPF ou CNPJ inválido. Confira os números.");
+    if (!f.nasc && !cnpj) er.push("Informe a data de nascimento.");
     if (!f.cidade) er.push("Escolha a sua cidade.");
     if (f.tipo === "prof" && !f.neg.trim()) er.push("Informe o nome do negócio.");
     if (f.tipo === "prof" && f.maps.trim() && !MAPSRE.test(f.maps.trim())) er.push("O link do Google Maps precisa começar com https://maps.app.goo.gl ou https://www.google.com/maps.");
@@ -137,7 +138,7 @@ function Entrar() {
       <p className="muted" style={{ fontSize: ".85rem" }}>Não chegou? Veja a caixa de spam ou promoções.</p>
       <button className="btn" onClick={() => trocarAba("entrar")}>Voltar para Entrar</button></>;
   } else if (aba === "criar" || completar) {
-    if (!metodo && !completar) body = <><h2>Criar sua conta</h2><p className="muted">Escolha como quer entrar. Cada conta fica ligada a um único e-mail, um telefone e um CPF.</p>{metodos("Continuar")}</>;
+    if (!metodo && !completar) body = <><h2>Criar sua conta</h2><p className="muted">Escolha como quer entrar.</p>{metodos("Continuar")}</>;
     else body = <>
       <div className="secthead"><h2>Complete seu cadastro</h2>{!completar && <button className="btn sm" onClick={() => setMetodo(null)}>Trocar forma de acesso</button>}</div>
       {completar && app.email && <p className="muted" style={{ fontSize: ".88rem" }}>Conta: <b>{app.email}</b></p>}
@@ -149,8 +150,8 @@ function Entrar() {
       {!completar && <div className="split"><label className="field"><span>E-mail</span><input type="email" value={f.email} onChange={set("email")} autoComplete="email" /></label>
         <label className="field"><span>Senha (mínimo 6)</span><input type="password" value={f.senha} onChange={set("senha")} autoComplete="new-password" /></label></div>}
       <div className="split"><label className="field"><span>Telefone celular</span><input inputMode="tel" value={f.tel} onChange={set("tel")} placeholder="(85) 9 0000-0000" /></label>
-        <label className="field"><span>CPF</span><input inputMode="numeric" value={f.cpf} onChange={set("cpf")} placeholder="000.000.000-00" /></label></div>
-      <div className="split"><label className="field"><span>Data de nascimento</span><input type="date" max={today()} value={f.nasc} onChange={set("nasc")} /></label>
+        <label className="field"><span>CPF ou CNPJ</span><input inputMode="numeric" value={f.cpf} onChange={set("cpf")} placeholder="CPF ou CNPJ da empresa" /></label></div>
+      <div className="split"><label className="field"><span>{digits(f.cpf).length === 14 ? "Data de abertura (opcional)" : "Data de nascimento"}</span><input type="date" max={today()} value={f.nasc} onChange={set("nasc")} /></label>
         <div className="split"><label className="field"><span>Estado</span><select value={f.uf} onChange={(e) => setF({ ...f, uf: e.target.value, cidade: "" })}>{Object.keys(UFN).map((u) => <option key={u} value={u}>{u} · {UFN[u]}</option>)}</select></label>
           <label className="field"><span>Cidade</span><select value={f.cidade} onChange={set("cidade")}><option value="">Escolha a cidade</option>{(cidades?.[f.uf] || []).map((c) => <option key={c}>{c}</option>)}</select></label></div></div>
       {f.tipo === "prof" && <>
@@ -164,18 +165,22 @@ function Entrar() {
       </>}
       {errBox}
       <button className="btn primary" onClick={criarConta} disabled={env}>{env ? "Criando…" : completar ? "Concluir cadastro" : "Criar conta"}</button>
-      <p className="muted" style={{ fontSize: ".8rem" }}>Seus dados ficam protegidos. O CPF não aparece para os profissionais.</p>
+      <p className="muted" style={{ fontSize: ".8rem" }}>Seus dados ficam protegidos. O CPF ou CNPJ não aparece para ninguém.</p>
       {completar && <button className="linkbtn" onClick={app.sair}>Usar outra conta</button>}
     </>;
   } else {
-    if (!metodo) body = <><h2>Entrar</h2>{metodos("Entrar")}</>;
-    else body = <>
-      <div className="secthead"><h2>Entrar com e-mail</h2><button className="btn sm" onClick={() => setMetodo(null)}>Voltar</button></div>
+    body = <>
+      <h2>Entrar</h2>
       <label className="field"><span>E-mail</span><input type="email" value={f.email} onChange={set("email")} autoComplete="email" /></label>
       <label className="field"><span>Senha</span><input type="password" value={f.senha} onChange={set("senha")} autoComplete="current-password" onKeyDown={(e) => { if (e.key === "Enter") entrar(); }} /></label>
       {errBox}
       <button className="btn primary" onClick={entrar} disabled={env}>{env ? "Entrando…" : "Entrar"}</button>
       <button className="linkbtn" onClick={esqueci} disabled={env}>Esqueci minha senha</button>
+      {(LOGIN_GOOGLE || LOGIN_APPLE) && <>
+        <div className="ou"><span>ou</span></div>
+        {LOGIN_GOOGLE && <button className="btn auth google" onClick={() => social("google")}><Ico svg={GLOGO} />Entrar com Google</button>}
+        {LOGIN_APPLE && <button className="btn auth apple" onClick={() => social("apple")}><Ico svg={ALOGO} />Entrar com Apple</button>}
+      </>}
     </>;
   }
   return (

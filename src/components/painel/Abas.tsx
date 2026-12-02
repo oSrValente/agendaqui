@@ -86,6 +86,8 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
     if (draft.some((s) => !s.nome.trim())) { app.toast("Dê um nome para cada serviço."); return; }
     if (draft.some((s) => s.duracao < 5)) { app.toast("Informe a duração de cada serviço."); return; }
     if (draft.some((s) => s.duracao > 720)) { app.toast("A duração máxima é de 12 horas."); return; }
+    const curto = draft.find((s) => s.duracao < p.dur_min);
+    if (curto) { app.toast(`"${curto.nome.trim()}" é mais curto que o seu tempo mínimo de serviço (${fmtDur(p.dur_min)}). Mude a duração ou o tempo mínimo em Dias e horários.`); return; }
     setEnv(true);
     try {
       const fora = p.servicos.filter((s) => !draft.find((d) => d.id === s.id)).map((s) => s.id);
@@ -166,6 +168,7 @@ function AbaHorarios({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
   const opt = (blank?: string) => <>{blank && <option value="">{blank}</option>}{times.map((t) => <option key={t}>{t}</option>)}</>;
 
   return <div className="stack">
+    <IntervaloCard p={p} />
     {!h ? (
       <div className="card stack"><div className="secthead"><h3>Horário de cada dia</h3><button className="btn sm" onClick={() => setH(JSON.parse(JSON.stringify(p.horarios)))}>Editar</button></div><Lock />
         <div className="tablewrap"><table className="svcs"><thead><tr><th>Dia</th><th>Atendimento</th><th>Pausa</th></tr></thead><tbody>
@@ -182,7 +185,7 @@ function AbaHorarios({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
             <td><select value={x.pausaFim} onChange={(e) => set(d, "pausaFim", e.target.value)}>{opt("—")}</select></td></tr>; })}
         </tbody></table></div>
         <div className="row"><button className="btn primary" onClick={salvar}>Salvar horários</button><button className="btn" onClick={() => setH(null)}>Cancelar</button>
-          <span className="muted" style={{ fontSize: ".85rem" }}>Os horários livres saem de 30 em 30 minutos, descontando a pausa e as reservas já feitas.</span></div>
+          <span className="muted" style={{ fontSize: ".85rem" }}>Os horários livres saem a cada {fmtDur(p.intervalo)}, descontando a pausa e as reservas já feitas.</span></div>
       </div>
     )}
     <div className="card stack"><h3>Folgas e dias bloqueados</h3>
@@ -194,6 +197,33 @@ function AbaHorarios({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
         : <p className="muted">Nenhum dia bloqueado. Use para feriados, férias ou compromissos.</p>}
     </div>
   </div>;
+}
+
+const INTERVALOS = [10, 15, 20, 30, 40, 45, 60, 90, 120];
+const MINIMOS = [5, 10, 15, 20, 30, 45, 60, 90, 120];
+function IntervaloCard({ p }: { p: Fornecedor }) {
+  const app = useApp();
+  const [d, setD] = useState<{ intervalo: number; dur_min: number } | null>(null);
+  async function salvar() {
+    if (!d) return;
+    const curtos = p.servicos.filter((s) => s.duracao < d.dur_min);
+    if (curtos.length) { app.toast(`Estes serviços são mais curtos que ${fmtDur(d.dur_min)}: ${curtos.map((s) => s.nome).join(", ")}. Ajuste a duração deles antes.`); return; }
+    if (await salvarForn(app, p.id, d, "Regras de agendamento salvas.")) setD(null);
+  }
+  if (!d) return (
+    <div className="card stack"><div className="secthead"><h3>Agendamento</h3><button className="btn sm" onClick={() => setD({ intervalo: p.intervalo, dur_min: p.dur_min })}>Editar</button></div><Lock />
+      <dl className="view"><dt>Horários a cada</dt><dd>{fmtDur(p.intervalo)}</dd><dt>Tempo mínimo de um serviço</dt><dd>{fmtDur(p.dur_min)}</dd></dl>
+      <p className="muted" style={{ fontSize: ".82rem" }}>Ex.: com horários a cada 30 min, o cliente vê 08:00, 08:30, 09:00…</p></div>
+  );
+  return (
+    <div className="card stack"><h3>Editar agendamento</h3>
+      <div className="split">
+        <label className="field"><span>Mostrar horários a cada</span><select value={d.intervalo} onChange={(e) => setD({ ...d, intervalo: Number(e.target.value) })}>{INTERVALOS.map((m) => <option key={m} value={m}>{fmtDur(m)}</option>)}</select></label>
+        <label className="field"><span>Tempo mínimo de um serviço</span><select value={d.dur_min} onChange={(e) => setD({ ...d, dur_min: Number(e.target.value) })}>{MINIMOS.map((m) => <option key={m} value={m}>{fmtDur(m)}</option>)}</select></label>
+      </div>
+      <div className="row"><button className="btn primary" onClick={salvar}>Salvar</button><button className="btn" onClick={() => setD(null)}>Cancelar</button></div>
+    </div>
+  );
 }
 
 function AbaPagamento({ p }: { p: Fornecedor }) {
@@ -293,16 +323,10 @@ function AbaFotos({ p }: { p: Fornecedor }) {
   const catSel = (val: string, on: (v: string) => void, label?: string) => <select value={val} onChange={(e) => on(e.target.value)} aria-label={label}><option value="">Sem categoria</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>;
 
   return <>
-    <div className="split" style={{ alignItems: "start" }}>
-      <div className="card stack"><h3>Foto de perfil</h3><div className="row"><Avatar id={p.id} nome={p.nome} foto={p.foto} size={96} />
-        <div className="stack" style={{ gap: 6 }}><label className={"btn" + (env ? " disabled" : "")}>Trocar foto<input type="file" accept="image/*" hidden onChange={(e) => { trocar("foto", e.target.files); e.target.value = ""; }} /></label>
-          {p.foto && <button className="btn sm danger" onClick={() => remover("foto")}>Remover</button>}</div></div>
-        <p className="muted" style={{ fontSize: ".82rem" }}>Use uma foto sua ou o logotipo do negócio. Ela também aparece no seu perfil de cliente.</p></div>
-      <div className="card stack"><h3>Capa</h3><div className="cover" style={{ ...coverStyle(p), height: 120, margin: 0 }} />
+    <div className="card stack" style={{ maxWidth: 560 }}><h3>Capa</h3><div className="cover" style={{ ...coverStyle(p), height: 120, margin: 0 }} />
         <div className="row"><label className={"btn" + (env ? " disabled" : "")}>Trocar capa<input type="file" accept="image/*" hidden onChange={(e) => { trocar("capa", e.target.files); e.target.value = ""; }} /></label>
           {p.capa && <button className="btn sm danger" onClick={() => remover("capa")}>Remover</button>}</div>
         <p className="muted" style={{ fontSize: ".82rem" }}>Uma imagem larga do seu espaço funciona melhor.</p></div>
-    </div>
     <div className="card stack" style={{ marginTop: 16 }}><h3>Portfólio <span className="muted" style={{ fontWeight: 400 }}>({port.length} de {MAXPORT} fotos)</span></h3>
       <div className="stack" style={{ gap: 8 }}><span className="label">Categorias</span>
         <div className="row" style={{ gap: 6 }}>{cats.length ? cats.map((c) => <span key={c} className="chip cat">{c} · {port.filter((x) => x.categoria === c).length}<button className="chipx" onClick={() => tirarCat(c)} aria-label={`Remover categoria ${c}`}>✕</button></span>)
@@ -318,9 +342,25 @@ function AbaFotos({ p }: { p: Fornecedor }) {
   </>;
 }
 
+/** foto de perfil do negócio (fica na aba Perfil) */
+function FotoPerfil({ p }: { p: Fornecedor }) {
+  const app = useApp(); const [env, setEnv] = useState(false);
+  async function trocar(fl: FileList | null) {
+    const file = fl?.[0]; if (!file) return;
+    setEnv(true);
+    try { const url = await subirFoto(file, 400, app.uid!); const antiga = p.foto; if (await salvarForn(app, p.id, { foto: url }, "Foto atualizada.") && antiga) apagarFoto(antiga); }
+    catch (e) { app.toast(e instanceof Error && e.message === "imagem" ? "Não consegui abrir essa imagem. Tente um arquivo JPG ou PNG." : msgErro(e)); } finally { setEnv(false); }
+  }
+  async function remover() { const antiga = p.foto; if (await salvarForn(app, p.id, { foto: "" }, "Foto removida.") && antiga) apagarFoto(antiga); }
+  return <div className="card stack"><h3>Foto de perfil</h3><div className="row"><Avatar id={p.id} nome={p.nome} foto={p.foto} size={96} />
+    <div className="stack" style={{ gap: 6 }}><label className={"btn" + (env ? " disabled" : "")}>{env ? "Enviando…" : p.foto ? "Trocar foto" : "Adicionar foto"}<input type="file" accept="image/*" hidden onChange={(e) => { trocar(e.target.files); e.target.value = ""; }} /></label>
+      {p.foto && <button className="btn sm danger" onClick={remover}>Remover</button>}</div></div>
+    <p className="muted" style={{ fontSize: ".82rem" }}>Use uma foto sua ou o logotipo do negócio. Ela também aparece no seu perfil de cliente.</p></div>;
+}
+
 function AbaPerfil({ p }: { p: Fornecedor }) {
   const app = useApp(); const cidades = useCidades();
-  const [d, setD] = useState<null | { nome: string; cat: string; tel: string; uf: string; cidade: string; end: string; maps: string; desc: string }>(null);
+  const [d, setD] = useState<null | { nome: string; cats: string[]; tel: string; uf: string; cidade: string; end: string; maps: string; desc: string }>(null);
   const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
   const [msgLocal, setMsgLocal] = useState("");
   const set = (k: keyof NonNullable<typeof d>) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setD({ ...d!, [k]: e.target.value });
@@ -338,15 +378,18 @@ function AbaPerfil({ p }: { p: Fornecedor }) {
     const x = d!; const nome = x.nome.trim(); if (!nome) { app.toast("Informe o nome do negócio."); return; }
     const ml = x.maps.trim(); if (ml && !MAPSRE.test(ml)) { app.toast("Cole um link do Google Maps (começa com https://maps.app.goo.gl ou https://www.google.com/maps)."); return; }
     if (!x.cidade) { app.toast("Escolha a cidade."); return; }
+    if (!x.cats.length) { app.toast("Marque pelo menos um tipo de serviço."); return; }
     const g = geo || (ml !== p.maps_link ? lerLinkMaps(ml, cidades).geo || null : p.geo_lat != null ? { lat: p.geo_lat, lng: p.geo_lng! } : null);
-    if (await salvarForn(app, p.id, { nome, categoria: x.cat, telefone: x.tel, uf: x.uf, cidade: x.cidade, endereco: x.end, descricao: x.desc, maps_link: ml, geo_lat: g?.lat ?? null, geo_lng: g?.lng ?? null }, "Perfil salvo.")) { setD(null); setGeo(null); setMsgLocal(""); }
+    if (await salvarForn(app, p.id, { nome, categoria: x.cats[0], categorias: x.cats, telefone: x.tel, uf: x.uf, cidade: x.cidade, endereco: x.end, descricao: x.desc, maps_link: ml, geo_lat: g?.lat ?? null, geo_lng: g?.lng ?? null }, "Perfil salvo.")) { setD(null); setGeo(null); setMsgLocal(""); }
   }
 
   const main = d ? (
     <div className="card stack"><h3>Editar perfil</h3>
       <label className="field"><span>Nome do negócio</span><input value={d.nome} onChange={set("nome")} /></label>
-      <div className="split"><label className="field"><span>Tipo de serviço</span><select value={d.cat} onChange={set("cat")}>{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
-        <label className="field"><span>Telefone</span><input value={d.tel} onChange={set("tel")} /></label></div>
+      <div className="field"><span>Tipos de serviço (pode marcar mais de um; o primeiro marcado é o principal)</span>
+        <div className="catpick">{[...d.cats, ...CATS.filter((c) => !d.cats.includes(c))].map((c) => { const on = d.cats.includes(c); return (
+          <label key={c} className={on ? "on" : ""}><input type="checkbox" checked={on} onChange={() => setD({ ...d, cats: on ? d.cats.filter((x) => x !== c) : [...d.cats, c] })} />{c}</label>); })}</div></div>
+      <label className="field"><span>Telefone</span><input value={d.tel} onChange={set("tel")} /></label>
       <div className="split"><label className="field"><span>Estado</span><select value={d.uf} onChange={(e) => setD({ ...d, uf: e.target.value, cidade: "" })}>{Object.keys(UFN).map((u) => <option key={u} value={u}>{u} · {UFN[u]}</option>)}</select></label>
         <label className="field"><span>Cidade</span><select value={d.cidade} onChange={set("cidade")}><option value="">Escolha a cidade</option>{(cidades?.[d.uf] || []).map((c) => <option key={c}>{c}</option>)}</select></label></div>
       <label className="field"><span>Endereço de atendimento</span><input value={d.end} onChange={set("end")} /></label>
@@ -360,14 +403,12 @@ function AbaPerfil({ p }: { p: Fornecedor }) {
       <div className="row"><button className="btn primary" onClick={salvar}>Salvar</button><button className="btn" onClick={() => { setD(null); setGeo(null); setMsgLocal(""); }}>Cancelar</button></div>
     </div>
   ) : (
-    <div className="card stack"><div className="secthead"><h3>Perfil do negócio</h3><div className="row"><Link className="btn sm" href={`/f/${p.slug}`}>Ver minha página</Link>
-      <button className="btn sm" onClick={() => setD({ nome: p.nome, cat: p.categoria, tel: p.telefone, uf: p.uf, cidade: p.cidade, end: p.endereco, maps: p.maps_link, desc: p.descricao })}>Editar</button></div></div><Lock />
-      <dl className="view"><dt>Nome</dt><dd>{p.nome}</dd><dt>Tipo de serviço</dt><dd>{p.categoria}</dd><dt>Telefone</dt><dd><span className="row" style={{ gap: 8 }}>{p.telefone}<WaBtn tel={p.telefone} /></span></dd>
+    <div className="card stack"><div className="secthead"><h3>Perfil do negócio</h3><div className="row"><button className="btn sm" onClick={() => setD({ nome: p.nome, cats: p.categorias, tel: p.telefone, uf: p.uf, cidade: p.cidade, end: p.endereco, maps: p.maps_link, desc: p.descricao })}>Editar</button></div></div><Lock />
+      <dl className="view"><dt>Nome</dt><dd>{p.nome}</dd><dt>Tipos de serviço</dt><dd>{p.categorias.join(", ")}</dd><dt>Telefone</dt><dd><span className="row" style={{ gap: 8 }}>{p.telefone}<WaBtn tel={p.telefone} /></span></dd>
         <dt>Endereço</dt><dd>{p.endereco} · {p.cidade}/{p.uf}</dd>
         <dt>Google Maps</dt><dd>{p.maps_link ? <a href={p.maps_link} target="_blank" rel="noopener">Local marcado no mapa</a> : <span className="muted">Usando o endereço. Edite para colar o link do seu local.</span>}</dd>
-        <dt>Endereço da página</dt><dd><Link href={`/f/${p.slug}`}>/f/{p.slug}</Link></dd>
         <dt>Descrição</dt><dd style={{ fontWeight: 400 }}>{p.descricao}</dd></dl>
     </div>
   );
-  return <div className="split" style={{ alignItems: "start" }}>{main}<div className="stack"><GoogleEmpresaCard /><GoogleAgendaCard /><TemaCard tema={app.tema} setTema={app.setTema} /></div></div>;
+  return <div className="split" style={{ alignItems: "start" }}><div className="stack">{main}<FotoPerfil p={p} /></div><div className="stack"><GoogleEmpresaCard /><GoogleAgendaCard /><TemaCard tema={app.tema} setTema={app.setTema} /></div></div>;
 }

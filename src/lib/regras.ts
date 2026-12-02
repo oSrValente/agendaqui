@@ -14,7 +14,7 @@ export const isOpen = (p: Fornecedor, date: string) => {
   return !!(h && h.ativo) && !(p.bloqueios || []).includes(date);
 };
 
-/** horários livres de 30 em 30 minutos, descontando pausa, reservas e o que já passou */
+/** horários livres no intervalo escolhido pelo profissional (padrão 30 min), descontando pausa, reservas e o que já passou */
 export function slots(p: Fornecedor, date: string, dur: number, ocupados: Ocupado[], ignoreId?: string | null) {
   if (!isOpen(p, date) || date < today()) return [];
   const h = p.horarios[String(dow(date))];
@@ -23,7 +23,8 @@ export function slots(p: Fornecedor, date: string, dur: number, ocupados: Ocupad
   const busy = ocupados.filter((b) => b.fornecedor_id === p.id && b.data === date && b.reserva_id !== ignoreId).map((b) => [toMin(b.hora), toMin(b.hora) + b.duracao]);
   const limit = date === today() ? nowMin() : -1;
   const out: string[] = [];
-  for (let t = st; t + dur <= en; t += 30) {
+  const passo = p.intervalo || 30;
+  for (let t = st; t + dur <= en; t += passo) {
     if (t <= limit) continue;
     if (pi !== null && pf !== null && t < pf && t + dur > pi) continue;
     if (busy.some(([s, e]) => t < e && t + dur > s)) continue;

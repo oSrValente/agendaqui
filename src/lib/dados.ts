@@ -3,38 +3,44 @@ import { supa } from "./supabase/client";
 import type { Fornecedor, Ocupado, Perfil, Reserva } from "./tipos";
 
 const SEL_FORN = "*, servicos(*), portfolio(*)";
+/** quem não entrou na conta não pode ler telefone, endereço, mapa e Pix (o banco recusa) */
+const SEL_PUBLICO = "id, dono_id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, bloqueios, pag_modo, pag_percentual, rem_permite, rem_horas, port_cats, intervalo, dur_min, servicos(*), portfolio(*)";
+async function sel() { const { data } = await supa().auth.getSession(); return data.session ? SEL_FORN : SEL_PUBLICO; }
 
 function arrumar(f: Fornecedor): Fornecedor {
   f.servicos = (f.servicos || []).map((s) => ({ ...s, preco: Number(s.preco) })).sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
   f.portfolio = (f.portfolio || []).sort((a, b) => a.ordem - b.ordem);
   f.bloqueios = f.bloqueios || [];
   f.port_cats = f.port_cats || [];
+  f.categorias = f.categorias?.length ? f.categorias : [f.categoria];
+  f.telefone = f.telefone || ""; f.endereco = f.endereco || ""; f.maps_link = f.maps_link || ""; f.pix = f.pix || "";
+  f.geo_lat = f.geo_lat ?? null; f.geo_lng = f.geo_lng ?? null;
   return f;
 }
 const arrumarReserva = (r: Reserva): Reserva => ({ ...r, preco: Number(r.preco), exigido: Number(r.exigido), pago: Number(r.pago) });
 
 export async function buscarFornecedores(filtro: { uf?: string; cidade?: string; cat?: string }) {
-  let q = supa().from("fornecedores").select(SEL_FORN).order("nome").limit(200);
+  let q = supa().from("fornecedores").select(await sel()).order("nome").limit(200);
   if (filtro.uf) q = q.eq("uf", filtro.uf);
   if (filtro.cidade) q = q.eq("cidade", filtro.cidade);
-  if (filtro.cat) q = q.eq("categoria", filtro.cat);
+  if (filtro.cat) q = q.contains("categorias", [filtro.cat]);
   const { data, error } = await q;
   if (error) throw error;
   return (data as Fornecedor[]).map(arrumar);
 }
 export async function fornecedorPorSlug(slug: string) {
-  const { data, error } = await supa().from("fornecedores").select(SEL_FORN).eq("slug", slug).maybeSingle();
+  const { data, error } = await supa().from("fornecedores").select(await sel()).eq("slug", slug).maybeSingle();
   if (error) throw error;
   return data ? arrumar(data as Fornecedor) : null;
 }
 export async function fornecedorPorId(id: string) {
-  const { data, error } = await supa().from("fornecedores").select(SEL_FORN).eq("id", id).maybeSingle();
+  const { data, error } = await supa().from("fornecedores").select(await sel()).eq("id", id).maybeSingle();
   if (error) throw error;
   return data ? arrumar(data as Fornecedor) : null;
 }
 export async function fornecedoresPorIds(ids: string[]) {
   if (!ids.length) return [];
-  const { data, error } = await supa().from("fornecedores").select(SEL_FORN).in("id", ids);
+  const { data, error } = await supa().from("fornecedores").select(await sel()).in("id", ids);
   if (error) throw error;
   return (data as Fornecedor[]).map(arrumar);
 }

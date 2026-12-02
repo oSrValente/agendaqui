@@ -5,7 +5,7 @@ import { Protegido } from "@/components/Protegido";
 import { Avatar, GoogleAgendaCard, Lock, TemaCard } from "@/components/ui";
 import { apagarFoto, rpc, subirFoto } from "@/lib/dados";
 import { fmtBR, idade, today } from "@/lib/datas";
-import { digits, emailValido, fmtCPF, msgErro } from "@/lib/formato";
+import { digits, docTipo, emailValido, fmtCPF, msgErro } from "@/lib/formato";
 import { UFN } from "@/lib/constantes";
 import { useCidades } from "@/lib/cidades";
 import { supa } from "@/lib/supabase/client";
@@ -88,8 +88,8 @@ function CartaoDados() {
       <label className="field"><span>Data de nascimento</span><input type="date" max={today()} value={f.nasc} onChange={set("nasc")} /></label>
       <label className="field"><span>Telefone</span><input inputMode="tel" value={f.tel} onChange={set("tel")} /></label>
       <label className="field"><span>E-mail</span><input type="email" value={f.email} onChange={set("email")} readOnly={c.login !== "email"} /></label>
-      <label className="field"><span>CPF</span><input value={fmtCPF(pv?.cpf)} readOnly /></label>
-      <p className="muted" style={{ fontSize: ".8rem" }}>O CPF fica ligado à conta e não pode ser alterado.</p>
+      <label className="field"><span>{docTipo(pv?.cpf)}</span><input value={fmtCPF(pv?.cpf)} readOnly /></label>
+      <p className="muted" style={{ fontSize: ".8rem" }}>O {docTipo(pv?.cpf)} fica ligado à conta e não pode ser alterado.</p>
       <div className="split">
         <label className="field"><span>Estado</span><select value={f.uf} onChange={(e) => setF({ ...f, uf: e.target.value, cidade: "" })}>{Object.keys(UFN).map((u) => <option key={u} value={u}>{u} · {UFN[u]}</option>)}</select></label>
         <label className="field"><span>Cidade</span><select value={f.cidade} onChange={set("cidade")}><option value="">Escolha a cidade</option>{(cidades?.[f.uf] || []).map((x) => <option key={x}>{x}</option>)}</select></label>
@@ -104,7 +104,7 @@ function CartaoDados() {
         <dt>Nome</dt><dd>{c.nome}</dd>
         <dt>Profissão</dt><dd>{c.profissao || <span className="muted">Não informada</span>}</dd>
         <dt>Nascimento</dt><dd>{pv?.nascimento ? <>{fmtBR(pv.nascimento)} <span className="muted">({a} anos)</span></> : <span className="muted">Não informado</span>}</dd>
-        <dt>Telefone</dt><dd>{c.telefone}</dd><dt>E-mail</dt><dd>{c.email}</dd><dt>CPF</dt><dd>{fmtCPF(pv?.cpf)}</dd><dt>Cidade</dt><dd>{c.cidade}/{c.uf}</dd>
+        <dt>Telefone</dt><dd>{c.telefone}</dd><dt>E-mail</dt><dd>{c.email}</dd><dt>{docTipo(pv?.cpf)}</dt><dd>{fmtCPF(pv?.cpf)}</dd><dt>Cidade</dt><dd>{c.cidade}/{c.uf}</dd>
       </dl>
     </div>
   );

@@ -17,7 +17,7 @@ function arrumar(f: Fornecedor): Fornecedor {
   f.geo_lat = f.geo_lat ?? null; f.geo_lng = f.geo_lng ?? null;
   return f;
 }
-const arrumarReserva = (r: Reserva): Reserva => ({ ...r, preco: Number(r.preco), exigido: Number(r.exigido), pago: Number(r.pago) });
+const arrumarReserva = (r: Reserva): Reserva => ({ ...r, itens: r.itens || [], preco: Number(r.preco), exigido: Number(r.exigido), pago: Number(r.pago) });
 
 export async function buscarFornecedores(filtro: { uf?: string; cidade?: string; cat?: string }) {
   let q = supa().from("fornecedores").select(await sel()).order("nome").limit(200);

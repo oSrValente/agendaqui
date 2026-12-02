@@ -39,7 +39,6 @@ function Painel() {
   const hoje = next.filter((b) => b.data === today()).length;
   const sem = next.filter((b) => b.data <= addDays(today(), 6));
   const pend = next.filter((b) => b.status === "pendente").length;
-  const fat = sem.reduce((s, b) => s + Number(b.preco), 0);
 
   return (
     <>
@@ -47,7 +46,7 @@ function Painel() {
         <div className="row" style={{ flexWrap: "nowrap" }}><Avatar id={p.id} nome={p.nome} foto={p.foto} size={56} /><div><div className="label">Agenda do profissional</div><h1 style={{ marginTop: 4 }}>{p.nome}</h1></div></div>
         <div className="row" style={{ gap: 20, alignItems: "flex-end" }}><div className="stat">
           <div><span className="label">Hoje</span><b>{hoje}</b></div><div><span className="label">Próx. 7 dias</span><b>{sem.length}</b></div>
-          <div><span className="label">Pendentes</span><b>{pend}</b></div><div><span className="label">Previsto 7 dias</span><b className="price" style={{ fontSize: "1.3rem" }}>{brl(fat)}</b></div></div></div>
+          <div><span className="label">Pendentes</span><b>{pend}</b></div></div></div>
       </div>
       <Semana cont={cont} w={w} setW={setW} />
       <AbaReservas p={p} rs={rs} clis={clis} sel={w.sel} limpar={() => setW({ ...w, sel: null })} />

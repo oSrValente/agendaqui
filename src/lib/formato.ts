@@ -52,4 +52,6 @@ export function msgErro(e: unknown): string {
 /** duração em horas e minutos: 45 → "45 min", 60 → "1h", 90 → "1h 30min" */
 export const fmtDur = (m: number) => { const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h}h ${r}min` : `${h}h`) : `${r} min`; };
 /** preço do serviço ou da reserva, respeitando "a combinar" */
+/** duração do serviço ou da reserva, respeitando "a combinar" */
+export const durTxt = (s: { duracao: number; dur_a_combinar?: boolean }) => (s.dur_a_combinar ? "A combinar" : fmtDur(s.duracao));
 export const precoTxt = (s: { preco: number; a_combinar?: boolean }) => (s.a_combinar ? "A combinar" : brl(s.preco));

@@ -60,16 +60,19 @@ export default function Busca() {
       if (data) { date = data; times = slots(p, data, svc.duracao, oc).filter((t) => inPeriod(t, periodo)); }
       else { const n = nextFree(p, svc.duracao, oc, periodo); date = n && n.date; times = n ? n.times : []; }
       if ((data || periodo) && !times.length) continue;
+      // o próprio negócio, usando como cliente: só mostra, sem agendar
+      const meu = !!app.uid && app.uid === p.dono_id && app.modoCliente;
       const comPreco = p.servicos.filter((s) => !s.a_combinar); const from = comPreco.length ? Math.min(...comPreco.map((s) => s.preco)) : null;
       out.push(
         <article key={p.id} className="card pcard">{head}
           <p className="muted" style={{ fontSize: ".9rem" }}>{p.descricao}</p>
           <div><div className="label" style={{ marginBottom: 6 }}>{times.length ? `Livre ${date === today() ? "hoje" : fmtDate(date!)} · ${svc.nome}` : "Sem horários livres no momento"}</div>
-            <div className="slots">{times.slice(0, 6).map((t) => <button key={t} className="slot" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: svc.id, data: date!, hora: t })}>{t}</button>)}
-              {times.length > 6 && <Link className="slot" style={{ textDecoration: "none" }} href={`/f/${p.slug}`}>+{times.length - 6}</Link>}</div></div>
+            {meu ? <p className="muted" style={{ fontSize: ".85rem" }}>Este é o seu negócio. Para agendar clientes, use como profissional.</p>
+            : <div className="slots">{times.slice(0, 6).map((t) => <button key={t} className="slot" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: svc.id, data: date!, hora: t })}>{t}</button>)}
+              {times.length > 6 && <Link className="slot" style={{ textDecoration: "none" }} href={`/f/${p.slug}`}>+{times.length - 6}</Link>}</div>}</div>
           <div className="foot"><span className="muted" style={{ fontSize: ".85rem" }}>{from === null ? <>Preço <b style={{ color: "var(--ink)" }}>a combinar</b></> : <>a partir de <b className="price" style={{ color: "var(--ink)" }}>{brl(from)}</b></>}</span>
             <span className="row" style={{ gap: 6 }}><Link className="btn sm" href={`/f/${p.slug}`}>Ver perfil</Link>
-              <button className="btn sm primary" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: svc.id, data: times.length ? date! : undefined })}>Agendar</button></span></div>
+              {!meu && <button className="btn sm primary" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: svc.id, data: times.length ? date! : undefined })}>Agendar</button>}</span></div>
         </article>
       );
     }

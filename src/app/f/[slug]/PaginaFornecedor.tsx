@@ -7,7 +7,7 @@ import { Avatar, CalendarioMes, Carregando, Ico, WaBtn } from "@/components/ui";
 import { CALPLUS, PIN, WALOGO } from "@/components/icones";
 import { fornecedorPorSlug, ocupados as buscarOcupados } from "@/lib/dados";
 import { addDays, fmtDate, iso, today } from "@/lib/datas";
-import { brl, fmtDur, msgErro, precoTxt } from "@/lib/formato";
+import { brl, durTxt, msgErro, precoTxt } from "@/lib/formato";
 import { coverStyle, exigido, isOpen, mapsUrl, nextFree, pagTexto, remTexto, servicoMaisCurto, slots } from "@/lib/regras";
 import { DIAS_LONG, ORDEM } from "@/lib/constantes";
 import { MARCA } from "@/config/marca";
@@ -122,7 +122,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
           <div className="card"><h2 style={{ marginBottom: 8 }}>Serviços e preços</h2>
             {semServ ? <p className="muted">{mine ? "Você ainda não cadastrou serviços." : "Nenhum serviço cadastrado ainda."}</p> : (
               <div className="svclist">{p.servicos.map((sv) => {
-                const op = openSvc.has(sv.id); const ex = sv.a_combinar ? 0 : exigido(p, sv.preco);
+                const op = openSvc.has(sv.id); const comb = sv.a_combinar || sv.dur_a_combinar; const ex = comb ? 0 : exigido(p, sv.preco);
                 return (
                   <div key={sv.id} className={`svcbar ${op ? "open" : ""}`}>
                     <div className="svchead">
@@ -134,10 +134,10 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
                         ? <button className="btn sm primary icon" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: sv.id })} aria-label={`Agendar cliente em ${sv.nome}`} title="Agendar cliente"><Ico svg={CALPLUS} /></button>
                         : <button className="btn sm primary" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: sv.id })}>Agendar</button>}
                     </div>
-                    {op && <div className="svcdet"><span><b>Duração:</b> {fmtDur(sv.duracao)}</span>
-                      {p.pag_modo !== "nenhum" && !sv.a_combinar
+                    {op && <div className="svcdet"><span><b>Duração:</b> {durTxt(sv)}</span>
+                      {p.pag_modo !== "nenhum" && !comb
                         ? <span><b>{p.pag_modo === "integral" ? "Pagamento antecipado" : "Sinal para confirmar"}:</b> {brl(ex)}{p.pag_modo === "parcial" && ` (${p.pag_percentual}%), restante ${brl(sv.preco - ex)} no local`}</span>
-                        : <span><b>Pagamento:</b> no local, confirmação na hora</span>}
+                        : comb ? <span><b>Confirmação:</b> pelo profissional, depois de combinar pelo WhatsApp</span> : <span><b>Pagamento:</b> no local, confirmação na hora</span>}
                       <span><b>Remarcação:</b> {p.rem_permite ? `até ${p.rem_horas}h antes` : "não permitida pelo app"}</span></div>}
                   </div>
                 );
@@ -156,7 +156,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
           ) : (
             <div className="card stack"><h3>{mine ? "Agendar um cliente" : "Escolha um dia"}</h3>
               <label className="field"><span>Serviço</span>
-                <select value={svc.id} onChange={(e) => setSvcId(e.target.value)}>{p.servicos.map((x) => <option key={x.id} value={x.id}>{x.nome} · {fmtDur(x.duracao)}</option>)}</select></label>
+                <select value={svc.id} onChange={(e) => setSvcId(e.target.value)}>{p.servicos.map((x) => <option key={x.id} value={x.id}>{x.nome} · {durTxt(x)}</option>)}</select></label>
               <CalendarioMes month={mes} setMonth={setMes} sel={data} onSel={setData} minMonth={t.slice(0, 7)} maxMonth={maxMonth}
                 info={(ds) => { const open = isOpen(p, ds); const n = ds >= t && open ? slots(p, ds, svc.duracao, oc).length : 0; return { dis: ds < t || !open, livres: n, aberto: open }; }} />
               <div className="field"><span>{data === t ? "Hoje" : fmtDate(data)}</span>

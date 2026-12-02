@@ -6,7 +6,7 @@ import { useApp } from "@/components/App";
 import { Avatar, Carregando, GoogleAgendaCard, GoogleEmpresaCard, Ico, Lock, TemaCard, WaBtn } from "@/components/ui";
 import { GLOGO } from "@/components/icones";
 import { apagarFoto, perfisPorIds, reservasDoFornecedor, subirFoto } from "@/lib/dados";
-import { fmtBR, fmtDate, toHM, toMin, today } from "@/lib/datas";
+import { addDays, fmtBR, fmtDate, toHM, toMin, today } from "@/lib/datas";
 import { brl, buscaGoogle, digits, fmtDur, initials, msgErro, precoTxt } from "@/lib/formato";
 import { coverStyle, exigido, isPast, lerLinkMaps, pagTexto, statusReal, vivo } from "@/lib/regras";
 import { CATS, DIAS_LONG, MAPSRE, MAXPORT, ORDEM, UFN } from "@/lib/constantes";
@@ -32,8 +32,8 @@ export function AbaGestao({ p, aba, novo }: { p: Fornecedor; aba: string; novo: 
   if (aba === "servicos") return <AbaServicos p={p} novo={novo} />;
   if (aba === "pagamento") return <AbaPagamento p={p} />;
   if (aba === "fotos") return <AbaFotos p={p} />;
-  if (aba === "perfil") return <AbaPerfil p={p} />;
   if (!rs) return <Carregando />;
+  if (aba === "perfil") return <AbaPerfil p={p} rs={rs} />;
   if (aba === "agenda") return <AbaHorarios p={p} rs={rs} />;
   return <AbaClientes p={p} rs={rs} clis={clis} />;
 }
@@ -74,11 +74,21 @@ function AbaClientes({ p, rs, clis }: { p: Fornecedor; rs: Reserva[]; clis: Reco
 
 function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
   const app = useApp(); const router = useRouter();
-  const novoSvc = (): Servico => ({ id: crypto.randomUUID(), fornecedor_id: p.id, nome: "", duracao: 60, preco: 0, a_combinar: false, ordem: 0 });
+  const novoSvc = (): Servico => ({ id: crypto.randomUUID(), fornecedor_id: p.id, nome: "", duracao: 60, preco: 0, a_combinar: false, dur_a_combinar: false, ordem: 0 });
   const [draft, setDraft] = useState<Servico[] | null>(novo ? [...p.servicos.map((s) => ({ ...s })), novoSvc()] : null);
+  // ao adicionar um serviço, leva a tela até a caixa de nome dele
+  const [focar, setFocar] = useState<string | null>(novo ? "ultimo" : null);
+  const adicionar = (base: Servico[]) => { const n = novoSvc(); setDraft([...base, n]); setFocar(n.id); };
+  useEffect(() => {
+    if (!focar || !draft) return;
+    const id = focar === "ultimo" ? draft[draft.length - 1]?.id : focar;
+    const el = document.querySelector<HTMLInputElement>(`input[data-svc="${id}"]`);
+    if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.focus({ preventScroll: true }); }
+    setFocar(null);
+  }, [focar, draft]);
   const [env, setEnv] = useState(false);
   useEffect(() => { if (novo) router.replace(`/f/${p.slug}?aba=servicos`, { scroll: false }); }, [novo, router]);
-  const upd = (id: string, k: keyof Servico, v: string | number | boolean) => setDraft(draft!.map((s) => (s.id === id ? { ...s, [k]: k === "nome" || k === "a_combinar" ? v : Number(v) || 0 } : s)));
+  const upd = (id: string, k: keyof Servico, v: string | number | boolean) => setDraft(draft!.map((s) => (s.id === id ? { ...s, [k]: k === "nome" || k === "a_combinar" || k === "dur_a_combinar" ? v : Number(v) || 0 } : s)));
   const durH = (s: Servico) => Math.floor(s.duracao / 60), durM = (s: Servico) => s.duracao % 60;
 
   async function salvar() {
@@ -93,7 +103,7 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
       const fora = p.servicos.filter((s) => !draft.find((d) => d.id === s.id)).map((s) => s.id);
       if (fora.length) { const { error } = await supa().from("servicos").delete().in("id", fora); if (error) throw error; }
       if (draft.length) {
-        const { error } = await supa().from("servicos").upsert(draft.map((s, i) => ({ id: s.id, fornecedor_id: p.id, nome: s.nome.trim(), duracao: s.duracao, preco: s.a_combinar ? 0 : s.preco, a_combinar: s.a_combinar, ordem: i })));
+        const { error } = await supa().from("servicos").upsert(draft.map((s, i) => ({ id: s.id, fornecedor_id: p.id, nome: s.nome.trim(), duracao: s.duracao, preco: s.a_combinar ? 0 : s.preco, a_combinar: s.a_combinar, dur_a_combinar: s.dur_a_combinar, ordem: i })));
         if (error) throw error;
       }
       setDraft(null); await app.recarregar(); app.toast("Serviços salvos.");
@@ -104,25 +114,27 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
     <div className="card stack"><div className="secthead"><h3>Editando serviços</h3></div>
       <div className="tablewrap"><table className="svcs edit"><thead><tr><th>Serviço</th><th style={{ width: 190 }}>Duração</th><th style={{ width: 170 }}>Preço (R$)</th><th style={{ width: 60 }} /></tr></thead><tbody>
         {draft.map((s, i) => <tr key={s.id}>
-          <td><input aria-label="Nome do serviço" value={s.nome} autoFocus={i === draft.length - 1 && !s.nome} onChange={(e) => upd(s.id, "nome", e.target.value)} /></td>
+          <td><input aria-label="Nome do serviço" data-svc={s.id} placeholder="Nome do serviço" value={s.nome} onChange={(e) => upd(s.id, "nome", e.target.value)} /></td>
           <td><div className="row" style={{ flexWrap: "nowrap", gap: 4 }}>
             <select aria-label="Horas" value={durH(s)} onChange={(e) => upd(s.id, "duracao", Number(e.target.value) * 60 + durM(s))}>{Array.from({ length: 13 }, (_, h) => <option key={h} value={h}>{h}h</option>)}</select>
-            <select aria-label="Minutos" value={durM(s)} onChange={(e) => upd(s.id, "duracao", durH(s) * 60 + Number(e.target.value))}>{[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => <option key={m} value={m}>{m}min</option>)}</select></div></td>
+            <select aria-label="Minutos" value={durM(s)} onChange={(e) => upd(s.id, "duracao", durH(s) * 60 + Number(e.target.value))}>{[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => <option key={m} value={m}>{m}min</option>)}</select></div>
+            <label className="row" style={{ gap: 6, flexWrap: "nowrap", fontSize: ".85rem", marginTop: 4 }}><input type="checkbox" checked={s.dur_a_combinar} onChange={(e) => upd(s.id, "dur_a_combinar", e.target.checked)} />A combinar</label>
+            {s.dur_a_combinar && <span className="muted" style={{ fontSize: ".75rem" }}>O tempo acima fica reservado na agenda.</span>}</td>
           <td><div className="stack" style={{ gap: 4 }}>
             {!s.a_combinar && <input type="number" min="0" step="0.01" aria-label="Preço" value={s.preco} onChange={(e) => upd(s.id, "preco", e.target.value)} />}
             <label className="row" style={{ gap: 6, flexWrap: "nowrap", fontSize: ".85rem" }}><input type="checkbox" checked={s.a_combinar} onChange={(e) => upd(s.id, "a_combinar", e.target.checked)} />A combinar</label></div></td>
           <td><button className="btn sm danger" aria-label="Remover" onClick={() => setDraft(draft.filter((x) => x.id !== s.id))}>✕</button></td></tr>)}
       </tbody></table></div>
-      <div className="row"><button className="btn" onClick={() => setDraft([...draft, novoSvc()])}>+ Adicionar serviço</button></div>
+      <div className="row"><button className="btn" onClick={() => adicionar(draft)}>+ Adicionar serviço</button></div>
       <div className="row"><button className="btn primary" onClick={salvar} disabled={env}>{env ? "Salvando…" : "Salvar serviços"}</button><button className="btn" onClick={() => setDraft(null)}>Cancelar</button></div>
     </div>
   );
   return (
     <div className="card stack"><div className="secthead"><h3>Serviços e preços</h3>
-      <div className="row"><button className="btn sm primary" onClick={() => setDraft([...p.servicos.map((s) => ({ ...s })), novoSvc()])}>+ Adicionar serviço</button><button className="btn sm" onClick={() => setDraft(p.servicos.map((s) => ({ ...s })))}>Editar serviços</button></div></div><Lock />
+      <div className="row"><button className="btn sm primary" onClick={() => adicionar(p.servicos.map((s) => ({ ...s })))}>+ Adicionar serviço</button><button className="btn sm" onClick={() => setDraft(p.servicos.map((s) => ({ ...s })))}>Editar serviços</button></div></div><Lock />
       {!p.servicos.length ? <div className="empty">Nenhum serviço cadastrado ainda. Clique em <b>+ Adicionar serviço</b> para criar o primeiro, com nome, duração e preço (ou preço a combinar).</div> : (
         <div className="tablewrap"><table className="svcs"><thead><tr><th>Serviço</th><th>Duração</th><th>Preço</th>{p.pag_modo !== "nenhum" && <th>Cobrado antecipado</th>}</tr></thead><tbody>
-          {p.servicos.map((s) => <tr key={s.id}><td>{s.nome}</td><td>{fmtDur(s.duracao)}</td><td className="price">{precoTxt(s)}</td>{p.pag_modo !== "nenhum" && <td className="price">{s.a_combinar ? <span className="muted">Nada</span> : brl(exigido(p, s.preco))}</td>}</tr>)}
+          {p.servicos.map((s) => <tr key={s.id}><td>{s.nome}</td><td>{s.dur_a_combinar ? <>A combinar <span className="muted">(reserva {fmtDur(s.duracao)})</span></> : fmtDur(s.duracao)}</td><td className="price">{precoTxt(s)}</td>{p.pag_modo !== "nenhum" && <td className="price">{s.a_combinar || s.dur_a_combinar ? <span className="muted">Nada</span> : brl(exigido(p, s.preco))}</td>}</tr>)}
         </tbody></table></div>)}
     </div>
   );
@@ -342,6 +354,22 @@ function AbaFotos({ p }: { p: Fornecedor }) {
   </>;
 }
 
+/** valores previstos e atendidos (saíram da Agenda e ficam no Perfil) */
+function Valores({ rs }: { rs: Reserva[] }) {
+  const t = today(), mes = t.slice(0, 7), ate = addDays(t, 6);
+  const ok = rs.filter((b) => statusReal(b) !== "cancelada" && statusReal(b) !== "expirada");
+  const prox = ok.filter((b) => vivo(b) && !isPast(b) && b.data <= ate);
+  const feitos = ok.filter((b) => isPast(b) && b.data.slice(0, 7) === mes);
+  const soma = (l: Reserva[]) => l.reduce((s, b) => s + Number(b.preco), 0);
+  const comb = (l: Reserva[]) => l.some((b) => b.a_combinar);
+  return <div className="card stack"><h3>Valores</h3>
+    <dl className="view">
+      <dt>Previsto nos próximos 7 dias</dt><dd className="price">{brl(soma(prox))}{comb(prox) && <span className="muted" style={{ fontWeight: 400 }}> + a combinar</span>}</dd>
+      <dt>Atendido neste mês</dt><dd className="price">{brl(soma(feitos))}{comb(feitos) && <span className="muted" style={{ fontWeight: 400 }}> + a combinar</span>}</dd>
+      <dt>Pago antecipado neste mês</dt><dd className="price">{brl(ok.filter((b) => b.data.slice(0, 7) === mes).reduce((s, b) => s + Number(b.pago), 0))}</dd>
+    </dl></div>;
+}
+
 /** foto de perfil do negócio (fica na aba Perfil) */
 function FotoPerfil({ p }: { p: Fornecedor }) {
   const app = useApp(); const [env, setEnv] = useState(false);
@@ -358,7 +386,7 @@ function FotoPerfil({ p }: { p: Fornecedor }) {
     <p className="muted" style={{ fontSize: ".82rem" }}>Use uma foto sua ou o logotipo do negócio. Ela também aparece no seu perfil de cliente.</p></div>;
 }
 
-function AbaPerfil({ p }: { p: Fornecedor }) {
+function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
   const app = useApp(); const cidades = useCidades();
   const [d, setD] = useState<null | { nome: string; cats: string[]; tel: string; uf: string; cidade: string; end: string; maps: string; desc: string }>(null);
   const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
@@ -410,5 +438,5 @@ function AbaPerfil({ p }: { p: Fornecedor }) {
         <dt>Descrição</dt><dd style={{ fontWeight: 400 }}>{p.descricao}</dd></dl>
     </div>
   );
-  return <div className="split" style={{ alignItems: "start" }}><div className="stack">{main}<FotoPerfil p={p} /></div><div className="stack"><GoogleEmpresaCard /><GoogleAgendaCard /><TemaCard tema={app.tema} setTema={app.setTema} /></div></div>;
+  return <div className="split" style={{ alignItems: "start" }}><div className="stack">{main}<FotoPerfil p={p} /></div><div className="stack"><Valores rs={rs} /><GoogleEmpresaCard /><GoogleAgendaCard /><TemaCard tema={app.tema} setTema={app.setTema} /></div></div>;
 }

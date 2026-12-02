@@ -366,3 +366,16 @@ table.svcs.edit select{padding-inline:6px 2px}
 input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block;min-height:2.4em;text-align:left}
 input[type=date]::-webkit-date-and-time-value{text-align:left}
 .search .field{min-width:0}
+/* calendário semanal compacto */
+.weekcal{max-width:560px;padding:6px 8px 0;gap:4px;margin-bottom:12px}
+.weekcal .wk-head b{font-size:.95rem}
+.weekcal .wk-arrow{width:26px;height:26px;font-size:1.1rem}
+.weekcal .wk-link{padding:2px 6px;font-size:.82rem}
+.weekcal .wd-day{padding:3px 0 2px;border-radius:6px}
+.weekcal .wd-day b{font-size:.9rem}
+.weekcal .wd-day small{font-size:.6rem}
+.weekcal .wd-day .dots{height:4px}
+.weekcal .wd-day .dots i{width:4px;height:4px}
+.weekcal .wk-handle{padding:0;height:16px}
+.weekcal .wk-handle svg{width:16px;height:9px}
+.weekcal .wk-handle{margin:2px -8px 0}

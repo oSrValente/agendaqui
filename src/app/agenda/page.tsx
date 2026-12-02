@@ -66,7 +66,7 @@ function AgendaCliente() {
               <div key={id} className="row" style={{ flexWrap: "nowrap" }}><Avatar id={p.id} nome={p.nome} foto={p.foto} size={38} />
                 <div style={{ minWidth: 0, flex: 1 }}><Link href={`/f/${p.slug}`}><b>{p.nome}</b></Link><div className="muted" style={{ fontSize: ".8rem" }}>{p.categorias.join(", ")} · {n} {n === 1 ? "atendimento" : "atendimentos"}</div></div>
                 <button className="btn sm" onClick={() => app.agendar({ fornecedorId: p.id })}>Agendar</button></div>); })
-              : <p className="muted">Os profissionais com quem você agendar aparecem aqui.</p>}
+              : <p className="muted">Os profissionais que você é cliente aparecem aqui.</p>}
           </div>
         </aside>
       </div>

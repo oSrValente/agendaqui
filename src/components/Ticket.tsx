@@ -20,7 +20,7 @@ export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "forne
   if (!f) return null;
   const past = isPast(b), st = statusReal(b);
   const cancel = st === "cancelada", expir = st === "expirada", pend = st === "pendente";
-  const status = cancel ? <span className="chip bad">Cancelada</span> : expir ? <span className="chip bad">Expirada</span> : pend && !past ? <span className="chip warn">{b.a_combinar ? "Aguardando confirmação" : "Aguardando pagamento"}</span> : past ? <span className="chip">Concluída</span> : <span className="chip ok">Confirmada</span>;
+  const status = cancel ? <span className="chip bad">Cancelada</span> : expir ? <span className="chip bad">Expirada</span> : pend && !past ? <span className="chip warn">{b.a_combinar || b.dur_a_combinar ? "Aguardando confirmação" : "Aguardando pagamento"}</span> : past ? <span className="chip">Concluída</span> : <span className="chip ok">Confirmada</span>;
   const nomeCli = cli?.nome || b.avulso_nome || "Cliente";
   const tel = cli?.telefone || b.avulso_tel || "";
   const nome = ctx === "cliente" ? f.nome : nomeCli;
@@ -30,7 +30,7 @@ export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "forne
 
   const exp = b.expira_em ? new Date(b.expira_em).getTime() : 0;
   let payLine: React.ReactNode = null;
-  if (pend && b.a_combinar && !past) payLine = <div style={{ fontSize: ".82rem", color: "var(--slot-ink)" }}>{ctx === "cliente" ? "Preço a combinar. O horário fica reservado até o profissional confirmar. Combine o valor pelo WhatsApp." : "Preço a combinar. Combine o valor com o cliente e confirme o agendamento."}</div>;
+  if (pend && (b.a_combinar || b.dur_a_combinar) && !past) payLine = <div style={{ fontSize: ".82rem", color: "var(--slot-ink)" }}>{ctx === "cliente" ? `${b.a_combinar ? "Preço" : "Tempo"} a combinar. O horário fica reservado até o profissional confirmar. Combine pelo WhatsApp.` : `${b.a_combinar ? "Preço" : "Tempo"} a combinar. Combine com o cliente e confirme o agendamento.`}</div>;
   else if (expir) payLine = <div className="muted" style={{ fontSize: ".82rem" }}>O pagamento não foi feito em {PRAZO_MIN} minutos e o horário foi liberado.</div>;
   else if (b.exigido > 0) {
     if (b.pago >= b.exigido) payLine = <div className="muted" style={{ fontSize: ".82rem" }}>Pago antecipado: {brl(b.pago)}{b.pago < b.preco && ` · restante ${brl(b.preco - b.pago)} no local`}</div>;
@@ -59,8 +59,8 @@ export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "forne
       const pr = ctx === "cliente" ? podeRemarcar(b, f) : { ok: true };
       if (!pr.ok) remMsg = pr.msg;
       actions = <>
-        {pend && ctx === "cliente" && !b.a_combinar && <button className="btn sm primary" onClick={() => app.pagar(b, f)}>Pagar {brl(b.exigido)}</button>}
-        {pend && ctx === "fornecedor" && (b.a_combinar
+        {pend && ctx === "cliente" && !b.a_combinar && !b.dur_a_combinar && <button className="btn sm primary" onClick={() => app.pagar(b, f)}>Pagar {brl(b.exigido)}</button>}
+        {pend && ctx === "fornecedor" && (b.a_combinar || b.dur_a_combinar
           ? <button className="btn sm primary" disabled={env} onClick={() => acao("confirmar_pagamento", "Agendamento confirmado.")}>Confirmar agendamento</button>
           : <button className="btn sm primary" disabled={env} onClick={() => acao("confirmar_pagamento", "Pagamento registrado e reserva confirmada.")}>Confirmar pagamento recebido</button>)}
         {pr.ok && <button className="btn sm" onClick={() => app.agendar({ fornecedorId: f.id, reservaId: b.id })}>Remarcar</button>}

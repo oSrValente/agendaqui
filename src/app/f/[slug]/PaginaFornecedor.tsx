@@ -134,7 +134,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
                         ? <button className="btn sm primary icon" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: sv.id })} aria-label={`Agendar cliente em ${sv.nome}`} title="Agendar cliente"><Ico svg={CALPLUS} /></button>
                         : <button className="btn sm primary" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: sv.id })}>Agendar</button>}
                     </div>
-                    {op && <div className="svcdet"><span><b>Duração:</b> {durTxt(sv)}</span>
+                    {op && <div className="svcdet">{sv.descricao && <span className="svcd">{sv.descricao}</span>}<span><b>Duração:</b> {durTxt(sv)}</span>
                       {p.pag_modo !== "nenhum" && !comb
                         ? <span><b>{p.pag_modo === "integral" ? "Pagamento antecipado" : "Sinal para confirmar"}:</b> {brl(ex)}{p.pag_modo === "parcial" && ` (${p.pag_percentual}%), restante ${brl(sv.preco - ex)} no local`}</span>
                         : comb ? <span><b>Confirmação:</b> pelo profissional, depois de combinar pelo WhatsApp</span> : <span><b>Pagamento:</b> no local, confirmação na hora</span>}

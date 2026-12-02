@@ -3,7 +3,7 @@ export type Horarios = Record<string, Dia>;
 export type PagModo = "nenhum" | "parcial" | "integral";
 export type Tema = "auto" | "claro" | "escuro";
 
-export type Servico = { id: string; fornecedor_id: string; nome: string; duracao: number; preco: number; a_combinar: boolean; dur_a_combinar: boolean; ordem: number };
+export type Servico = { id: string; fornecedor_id: string; nome: string; descricao?: string | null; duracao: number; preco: number; a_combinar: boolean; dur_a_combinar: boolean; ordem: number };
 export type Foto = { id: string; fornecedor_id: string; url: string; categoria: string; ordem: number };
 
 export type Fornecedor = {
@@ -25,7 +25,7 @@ export type Status = "ativa" | "pendente" | "cancelada" | "expirada";
 export type Reserva = {
   id: string; fornecedor_id: string; cliente_id: string | null; avulso_nome: string | null; avulso_tel: string | null;
   servico_id: string | null; servico: string; duracao: number; preco: number; a_combinar: boolean; dur_a_combinar: boolean;
-  itens: { id: string; nome: string; duracao: number; preco: number; a_combinar: boolean; dur_a_combinar: boolean }[]; data: string; hora: string; status: Status;
+  itens: { id: string; nome: string; duracao: number; preco: number; a_combinar: boolean; dur_a_combinar: boolean; qtd?: number }[]; data: string; hora: string; status: Status;
   exigido: number; pago: number; expira_em: string | null; cancelado_por: string | null; criado_em: string;
   gcal_cliente: boolean; gcal_fornecedor: boolean;
 };

@@ -15,7 +15,7 @@ export default function Busca() {
   const app = useApp();
   const cidades = useCidades();
   const [q, setQ] = useState(""); const [uf, setUf] = useState(""); const [cidade, setCidade] = useState("");
-  const [cat, setCat] = useState(""); const [data, setData] = useState(""); const [periodo, setPeriodo] = useState("");
+  const [cat, setCat] = useState(""); const [data, setData] = useState(today()); const [periodo, setPeriodo] = useState("");
   const [lista, setLista] = useState<Fornecedor[] | null>(null);
   const [oc, setOc] = useState<Ocupado[]>([]);
   // por padrão a busca começa na cidade e no estado de quem está usando
@@ -79,17 +79,16 @@ export default function Busca() {
     return out;
   }, [lista, oc, q, data, periodo, app]);
 
-  const anyFilter = q || uf || cidade || cat || data || periodo;
+  const anyFilter = q || uf || cidade || cat || data !== today() || periodo;
   return (
     <>
       <section className="hero">
         <div><div className="label">Agendamento online</div><h1 style={{ marginTop: 6 }}>Encontre um profissional e marque seu horário</h1></div>
-        <p className="lead">Pesquise por estado, cidade, tipo de serviço e horário livre. Escolha o horário e pronto, a reserva aparece na sua agenda e na do profissional.</p>
         <form className="search" onSubmit={(e) => e.preventDefault()}>
           <label className="field q"><span>Serviço ou profissional</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ex.: corte, fisioterapia, banho" /></label>
-          <label className="field"><span>Tipo de serviço</span><select value={cat} onChange={(e) => setCat(e.target.value)}><option value="">Todos</option>{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
           <label className="field"><span>Estado</span><select value={uf} onChange={(e) => { setUf(e.target.value); setCidade(""); }}><option value="">Todos</option>{Object.keys(UFN).map((u) => <option key={u} value={u}>{u} · {UFN[u]}</option>)}</select></label>
           <label className="field"><span>Cidade</span><select value={cidade} disabled={!uf} onChange={(e) => setCidade(e.target.value)}><option value="">{uf ? "Todas" : "Escolha o estado"}</option>{uf && (cidades?.[uf] || []).map((c) => <option key={c}>{c}</option>)}</select></label>
+          <label className="field q"><span>Tipo de serviço</span><select value={cat} onChange={(e) => setCat(e.target.value)}><option value="">Todos</option>{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
           <label className="field"><span>Dia</span><input type="date" min={today()} value={data} onChange={(e) => setData(e.target.value)} /></label>
           <label className="field"><span>Horário</span><select value={periodo} onChange={(e) => setPeriodo(e.target.value)}><option value="">Qualquer</option><option value="manha">Manhã (até 12h)</option><option value="tarde">Tarde (12h às 18h)</option><option value="noite">Noite (após 18h)</option></select></label>
         </form>
@@ -97,7 +96,7 @@ export default function Busca() {
       {!cards ? <Carregando /> : <>
         <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
           <h2>{cards.length} {cards.length === 1 ? "profissional encontrado" : "profissionais encontrados"}</h2>
-          {anyFilter && <button className="btn sm" onClick={() => { setQ(""); setUf(""); setCidade(""); setCat(""); setData(""); setPeriodo(""); }}>Limpar filtros</button>}
+          {anyFilter && <button className="btn sm" onClick={() => { setQ(""); setUf(""); setCidade(""); setCat(""); setData(today()); setPeriodo(""); }}>Limpar filtros</button>}
         </div>
         {cards.length ? <div className="results">{cards}</div> : <div className="empty">Nenhum profissional com esses filtros. Tente outro dia ou horário, ou limpe os filtros.</div>}
       </>}

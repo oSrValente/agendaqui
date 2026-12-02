@@ -1,4 +1,5 @@
 "use client";
+import { useRecorte } from "@/components/Recorte";
 import { useState } from "react";
 import { useApp } from "@/components/App";
 import { Protegido } from "@/components/Protegido";
@@ -30,7 +31,7 @@ function Perfil() {
 }
 
 function CartaoDados() {
-  const app = useApp(); const c = app.perfil!; const pv = app.privado;
+  const app = useApp(); const c = app.perfil!; const pv = app.privado; const [recorte, recortar] = useRecorte();
   const cidades = useCidades();
   const [ed, setEd] = useState(false);
   const [f, setF] = useState({ nome: "", prof: "", nasc: "", tel: "", email: "", uf: "", cidade: "" });
@@ -60,7 +61,8 @@ function CartaoDados() {
     } catch (e) { app.toast(msgErro(e)); } finally { setEnv(false); }
   }
   async function trocarFoto(fl: FileList | null) {
-    const file = fl?.[0]; if (!file) return;
+    const bruto = fl?.[0]; if (!bruto) return;
+    const file = await recortar(bruto, { aspecto: 1, redondo: true, largura: 400, titulo: "Ajustar foto de perfil" }); if (!file) return;
     try {
       const url = await subirFoto(file, 400, c.id);
       const antiga = c.foto;
@@ -77,7 +79,7 @@ function CartaoDados() {
   }
 
   if (ed) return (
-    <div className="card stack"><h3>Editar meu perfil</h3>
+    <div className="card stack">{recorte}<h3>Editar meu perfil</h3>
       <div className="row"><Avatar id={c.id} nome={c.nome} foto={c.foto || app.fornecedor?.foto} size={72} round />
         <div className="stack" style={{ gap: 6 }}>
           <label className="btn sm">{c.foto ? "Trocar foto" : "Adicionar foto"}<input type="file" accept="image/*" hidden onChange={(e) => { trocarFoto(e.target.files); e.target.value = ""; }} /></label>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useApp } from "@/components/App";
 import { Avatar, Carregando, GoogleAgendaCard, GoogleEmpresaCard, Ico, Lock, TemaCard, WaBtn } from "@/components/ui";
 import { GLOGO } from "@/components/icones";
+import { useRecorte } from "@/components/Recorte";
 import { apagarFoto, perfisPorIds, reservasDoFornecedor, subirFoto } from "@/lib/dados";
 import { addDays, fmtBR, fmtDate, toHM, toMin, today } from "@/lib/datas";
 import { brl, buscaGoogle, digits, fmtDur, initials, msgErro, precoTxt } from "@/lib/formato";
@@ -74,7 +75,7 @@ function AbaClientes({ p, rs, clis }: { p: Fornecedor; rs: Reserva[]; clis: Reco
 
 function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
   const app = useApp(); const router = useRouter();
-  const novoSvc = (): Servico => ({ id: crypto.randomUUID(), fornecedor_id: p.id, nome: "", duracao: 60, preco: 0, a_combinar: false, dur_a_combinar: false, ordem: 0 });
+  const novoSvc = (): Servico => ({ id: crypto.randomUUID(), fornecedor_id: p.id, nome: "", descricao: "", duracao: 60, preco: 0, a_combinar: false, dur_a_combinar: false, ordem: 0 });
   const [draft, setDraft] = useState<Servico[] | null>(novo ? [...p.servicos.map((s) => ({ ...s })), novoSvc()] : null);
   // ao adicionar um serviço, leva a tela até a caixa de nome dele
   const [focar, setFocar] = useState<string | null>(novo ? "ultimo" : null);
@@ -88,7 +89,7 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
   }, [focar, draft]);
   const [env, setEnv] = useState(false);
   useEffect(() => { if (novo) router.replace(`/f/${p.slug}?aba=servicos`, { scroll: false }); }, [novo, router]);
-  const upd = (id: string, k: keyof Servico, v: string | number | boolean) => setDraft(draft!.map((s) => (s.id === id ? { ...s, [k]: k === "nome" || k === "a_combinar" || k === "dur_a_combinar" ? v : Number(v) || 0 } : s)));
+  const upd = (id: string, k: keyof Servico, v: string | number | boolean) => setDraft(draft!.map((s) => (s.id === id ? { ...s, [k]: k === "nome" || k === "descricao" || k === "a_combinar" || k === "dur_a_combinar" ? v : Number(v) || 0 } : s)));
   const durH = (s: Servico) => Math.floor(s.duracao / 60), durM = (s: Servico) => s.duracao % 60;
 
   async function salvar() {
@@ -103,7 +104,7 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
       const fora = p.servicos.filter((s) => !draft.find((d) => d.id === s.id)).map((s) => s.id);
       if (fora.length) { const { error } = await supa().from("servicos").delete().in("id", fora); if (error) throw error; }
       if (draft.length) {
-        const { error } = await supa().from("servicos").upsert(draft.map((s, i) => ({ id: s.id, fornecedor_id: p.id, nome: s.nome.trim(), duracao: s.duracao, preco: s.a_combinar ? 0 : s.preco, a_combinar: s.a_combinar, dur_a_combinar: s.dur_a_combinar, ordem: i })));
+        const { error } = await supa().from("servicos").upsert(draft.map((s, i) => ({ id: s.id, fornecedor_id: p.id, nome: s.nome.trim(), descricao: (s.descricao || "").trim(), duracao: s.duracao, preco: s.a_combinar ? 0 : s.preco, a_combinar: s.a_combinar, dur_a_combinar: s.dur_a_combinar, ordem: i })));
         if (error) throw error;
       }
       setDraft(null); await app.recarregar(); app.toast("Serviços salvos.");
@@ -114,7 +115,8 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
     <div className="card stack"><div className="secthead"><h3>Editando serviços</h3></div>
       <div className="tablewrap"><table className="svcs edit"><thead><tr><th>Serviço</th><th style={{ width: 190 }}>Duração</th><th style={{ width: 170 }}>Preço (R$)</th><th style={{ width: 60 }} /></tr></thead><tbody>
         {draft.map((s, i) => <tr key={s.id}>
-          <td><input aria-label="Nome do serviço" data-svc={s.id} placeholder="Nome do serviço" value={s.nome} onChange={(e) => upd(s.id, "nome", e.target.value)} /></td>
+          <td><input aria-label="Nome do serviço" data-svc={s.id} placeholder="Nome do serviço" value={s.nome} onChange={(e) => upd(s.id, "nome", e.target.value)} />
+            <textarea aria-label="Descrição do serviço" className="svcdesc" rows={2} maxLength={300} placeholder="Descrição (opcional): o que está incluso, observações…" value={s.descricao || ""} onChange={(e) => upd(s.id, "descricao", e.target.value)} /></td>
           <td><div className="row" style={{ flexWrap: "nowrap", gap: 4 }}>
             <select aria-label="Horas" value={durH(s)} onChange={(e) => upd(s.id, "duracao", Number(e.target.value) * 60 + durM(s))}>{Array.from({ length: 13 }, (_, h) => <option key={h} value={h}>{h}h</option>)}</select>
             <select aria-label="Minutos" value={durM(s)} onChange={(e) => upd(s.id, "duracao", durH(s) * 60 + Number(e.target.value))}>{[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => <option key={m} value={m}>{m}min</option>)}</select></div>
@@ -134,7 +136,7 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
       <div className="row"><button className="btn sm primary" onClick={() => adicionar(p.servicos.map((s) => ({ ...s })))}>+ Adicionar serviço</button><button className="btn sm" onClick={() => setDraft(p.servicos.map((s) => ({ ...s })))}>Editar serviços</button></div></div><Lock />
       {!p.servicos.length ? <div className="empty">Nenhum serviço cadastrado ainda. Clique em <b>+ Adicionar serviço</b> para criar o primeiro, com nome, duração e preço (ou preço a combinar).</div> : (
         <div className="tablewrap"><table className="svcs"><thead><tr><th>Serviço</th><th>Duração</th><th>Preço</th>{p.pag_modo !== "nenhum" && <th>Cobrado antecipado</th>}</tr></thead><tbody>
-          {p.servicos.map((s) => <tr key={s.id}><td>{s.nome}</td><td>{s.dur_a_combinar ? <>A combinar <span className="muted">(reserva {fmtDur(s.duracao)})</span></> : fmtDur(s.duracao)}</td><td className="price">{precoTxt(s)}</td>{p.pag_modo !== "nenhum" && <td className="price">{s.a_combinar || s.dur_a_combinar ? <span className="muted">Nada</span> : brl(exigido(p, s.preco))}</td>}</tr>)}
+          {p.servicos.map((s) => <tr key={s.id}><td>{s.nome}{s.descricao && <div className="muted svcd">{s.descricao}</div>}</td><td>{s.dur_a_combinar ? <>A combinar <span className="muted">(reserva {fmtDur(s.duracao)})</span></> : fmtDur(s.duracao)}</td><td className="price">{precoTxt(s)}</td>{p.pag_modo !== "nenhum" && <td className="price">{s.a_combinar || s.dur_a_combinar ? <span className="muted">Nada</span> : brl(exigido(p, s.preco))}</td>}</tr>)}
         </tbody></table></div>)}
     </div>
   );
@@ -289,7 +291,7 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
 }
 
 function AbaFotos({ p }: { p: Fornecedor }) {
-  const app = useApp();
+  const app = useApp(); const [recorte, recortar] = useRecorte();
   const cats = p.port_cats; const port = p.portfolio;
   const [upCat, setUpCat] = useState(cats[0] || "");
   const [nova, setNova] = useState(""); const [env, setEnv] = useState(false);
@@ -297,7 +299,8 @@ function AbaFotos({ p }: { p: Fornecedor }) {
   const erroImg = (e: unknown) => app.toast(e instanceof Error && e.message === "imagem" ? "Não consegui abrir essa imagem. Tente um arquivo JPG ou PNG." : msgErro(e));
 
   async function trocar(campo: "foto" | "capa", fl: FileList | null) {
-    const file = fl?.[0]; if (!file) return;
+    const bruto = fl?.[0]; if (!bruto) return;
+    const file = await recortar(bruto, campo === "foto" ? { aspecto: 1, largura: 400 } : { aspecto: 3, largura: 1400, titulo: "Ajustar capa" }); if (!file) return;
     setEnv(true);
     try { const url = await subirFoto(file, campo === "foto" ? 400 : 1400, uid); const antiga = p[campo]; if (await salvarForn(app, p.id, { [campo]: url }, "Foto atualizada.") && antiga) apagarFoto(antiga); }
     catch (e) { erroImg(e); } finally { setEnv(false); }
@@ -334,7 +337,7 @@ function AbaFotos({ p }: { p: Fornecedor }) {
   }
   const catSel = (val: string, on: (v: string) => void, label?: string) => <select value={val} onChange={(e) => on(e.target.value)} aria-label={label}><option value="">Sem categoria</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>;
 
-  return <>
+  return <>{recorte}
     <div className="card stack" style={{ maxWidth: 560 }}><h3>Capa</h3><div className="cover" style={{ ...coverStyle(p), height: 120, margin: 0 }} />
         <div className="row"><label className={"btn" + (env ? " disabled" : "")}>Trocar capa<input type="file" accept="image/*" hidden onChange={(e) => { trocar("capa", e.target.files); e.target.value = ""; }} /></label>
           {p.capa && <button className="btn sm danger" onClick={() => remover("capa")}>Remover</button>}</div>
@@ -356,31 +359,42 @@ function AbaFotos({ p }: { p: Fornecedor }) {
 
 /** valores previstos e atendidos (saíram da Agenda e ficam no Perfil) */
 function Valores({ rs }: { rs: Reserva[] }) {
-  const t = today(), mes = t.slice(0, 7), ate = addDays(t, 6);
-  const ok = rs.filter((b) => statusReal(b) !== "cancelada" && statusReal(b) !== "expirada");
-  const prox = ok.filter((b) => vivo(b) && !isPast(b) && b.data <= ate);
-  const feitos = ok.filter((b) => isPast(b) && b.data.slice(0, 7) === mes);
+  const t = today(), mes = t.slice(0, 7), de7 = addDays(t, -6);
+  // só agendamentos confirmados contam
+  const ok = rs.filter((b) => statusReal(b) === "ativa");
   const soma = (l: Reserva[]) => l.reduce((s, b) => s + Number(b.preco), 0);
   const comb = (l: Reserva[]) => l.some((b) => b.a_combinar);
+  const doMes = ok.filter((b) => b.data.slice(0, 7) === mes && b.data <= t);
+  const sete = ok.filter((b) => b.data >= de7 && b.data <= t);
+  const hoje = ok.filter((b) => b.data === t);
+  const feitos = doMes.filter((b) => isPast(b));
+  const futuros = ok.filter((b) => !isPast(b));
+  const recebido = soma(feitos) + futuros.filter((b) => b.data.slice(0, 7) === mes).reduce((s, b) => s + Number(b.pago), 0);
+  const aReceber = futuros.reduce((s, b) => s + Math.max(0, Number(b.preco) - Number(b.pago)), 0);
+  const v = (n: number, l: Reserva[]) => <>{brl(n)}{comb(l) && <span className="muted" style={{ fontWeight: 400 }}> + a combinar</span>}</>;
   return <div className="card stack"><h3>Valores</h3>
     <dl className="view">
-      <dt>Previsto nos próximos 7 dias</dt><dd className="price">{brl(soma(prox))}{comb(prox) && <span className="muted" style={{ fontWeight: 400 }}> + a combinar</span>}</dd>
-      <dt>Atendido neste mês</dt><dd className="price">{brl(soma(feitos))}{comb(feitos) && <span className="muted" style={{ fontWeight: 400 }}> + a combinar</span>}</dd>
-      <dt>Pago antecipado neste mês</dt><dd className="price">{brl(ok.filter((b) => b.data.slice(0, 7) === mes).reduce((s, b) => s + Number(b.pago), 0))}</dd>
-    </dl></div>;
+      <dt>Acumulado no mês</dt><dd className="price">{v(soma(doMes), doMes)}</dd>
+      <dt>Últimos 7 dias</dt><dd className="price">{v(soma(sete), sete)}</dd>
+      <dt>Hoje</dt><dd className="price">{v(soma(hoje), hoje)}</dd>
+      <dt>Recebidos no mês</dt><dd className="price">{v(recebido, feitos)}</dd>
+      <dt>A receber</dt><dd className="price">{v(aReceber, futuros)}</dd>
+    </dl>
+    <p className="muted" style={{ fontSize: ".8rem" }}>Contam só os agendamentos confirmados. Recebidos são os atendimentos já feitos no mês mais o que foi pago adiantado. A receber é o que falta dos próximos agendamentos.</p></div>;
 }
 
 /** foto de perfil do negócio (fica na aba Perfil) */
 function FotoPerfil({ p }: { p: Fornecedor }) {
-  const app = useApp(); const [env, setEnv] = useState(false);
+  const app = useApp(); const [env, setEnv] = useState(false); const [recorte, recortar] = useRecorte();
   async function trocar(fl: FileList | null) {
-    const file = fl?.[0]; if (!file) return;
+    const bruto = fl?.[0]; if (!bruto) return;
+    const file = await recortar(bruto, { aspecto: 1, redondo: true, largura: 400, titulo: "Ajustar foto de perfil" }); if (!file) return;
     setEnv(true);
     try { const url = await subirFoto(file, 400, app.uid!); const antiga = p.foto; if (await salvarForn(app, p.id, { foto: url }, "Foto atualizada.") && antiga) apagarFoto(antiga); }
     catch (e) { app.toast(e instanceof Error && e.message === "imagem" ? "Não consegui abrir essa imagem. Tente um arquivo JPG ou PNG." : msgErro(e)); } finally { setEnv(false); }
   }
   async function remover() { const antiga = p.foto; if (await salvarForn(app, p.id, { foto: "" }, "Foto removida.") && antiga) apagarFoto(antiga); }
-  return <div className="card stack"><h3>Foto de perfil</h3><div className="row"><Avatar id={p.id} nome={p.nome} foto={p.foto} size={96} />
+  return <div className="card stack">{recorte}<h3>Foto de perfil</h3><div className="row"><Avatar id={p.id} nome={p.nome} foto={p.foto} size={96} />
     <div className="stack" style={{ gap: 6 }}><label className={"btn" + (env ? " disabled" : "")}>{env ? "Enviando…" : p.foto ? "Trocar foto" : "Adicionar foto"}<input type="file" accept="image/*" hidden onChange={(e) => { trocar(e.target.files); e.target.value = ""; }} /></label>
       {p.foto && <button className="btn sm danger" onClick={remover}>Remover</button>}</div></div>
     <p className="muted" style={{ fontSize: ".82rem" }}>Use uma foto sua ou o logotipo do negócio. Ela também aparece no seu perfil de cliente.</p></div>;

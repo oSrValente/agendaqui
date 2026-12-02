@@ -82,7 +82,7 @@ textarea{min-height:90px;resize:vertical}
 /* Home */
 .hero{display:grid;gap:18px;margin-bottom:20px}
 .hero p.lead{color:var(--muted);max-width:60ch;font-size:1.05rem}
-.search{display:grid;gap:10px;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.search{display:grid;gap:10px;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .search .q{grid-column:span 2}
 @media (max-width:860px){.search{grid-template-columns:repeat(2,minmax(0,1fr))}.search .q{grid-column:span 2}}
 .cats{display:flex;gap:6px;flex-wrap:wrap}
@@ -387,3 +387,23 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .legal ul { padding-left: 20px; margin: 6px 0; }
 .legal li { margin: 4px 0; }
 footer a { color: inherit; }
+
+/* celular: Buscar na mesma linha do logo */
+.buscatop{display:none}
+@media (max-width:760px){
+  header.top .buscatop{display:inline-flex;order:1;text-decoration:none;color:var(--muted);padding:4px 10px;border-radius:8px;font-weight:500;font-size:.88rem;white-space:nowrap}
+  header.top .buscatop.on{color:var(--ink);background:var(--surface-2)}
+  nav.main a.nbusca{display:none}
+  header.top .navrow.so-busca{display:none}
+}
+.svcdesc{margin-top:6px;font-size:.85rem;resize:vertical;min-height:2.4em}
+.svcd{display:block;font-size:.85rem;white-space:pre-line}
+.qtd{display:inline-flex;align-items:center;gap:6px;flex:none}
+.qtd b{min-width:1.4em;text-align:center}
+.qtd .btn{padding:2px 10px}
+.rframe{position:relative;overflow:hidden;margin:0 auto;background:var(--surface-2);border-radius:10px;touch-action:none;cursor:grab;user-select:none}
+.rframe:active{cursor:grabbing}
+.rframe img{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;pointer-events:none}
+.rframe.redondo::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.45);pointer-events:none}
+.modal.recorte input[type=range]{width:100%;padding:0}
+@media (max-width:420px){ .sohd{display:none} }

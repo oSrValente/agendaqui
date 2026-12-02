@@ -70,7 +70,17 @@ export async function perfisPorIds(ids: string[]) {
 export async function rpc<T = Reserva>(nome: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await supa().rpc(nome, args);
   if (error) throw error;
+  if (MUDA_RESERVA.has(nome)) {
+    const id = (data as { id?: string } | null)?.id || (args.p_reserva as string | undefined);
+    if (id) avisarGoogle(id);
+  }
   return data as T;
+}
+
+/** funções que mudam um agendamento: depois delas, atualiza a Google Agenda de quem ligou */
+const MUDA_RESERVA = new Set(["criar_reserva", "remarcar_reserva", "cancelar_reserva", "confirmar_pagamento", "informar_pagamento"]);
+export function avisarGoogle(reserva: string) {
+  fetch("/api/google/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reserva }), keepalive: true }).catch(() => {});
 }
 
 /** reduz a imagem no aparelho e envia para o Storage. Devolve o endereço público. */

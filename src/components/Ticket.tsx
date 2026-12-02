@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useApp } from "./App";
 import { Avatar, Ico, WaBtn, fmtDiaCurto } from "./ui";
 import { GCAL } from "./icones";
-import { MARCA } from "@/config/marca";
 import { rpc } from "@/lib/dados";
 import { fmtDate, hhmm, toHM, toMin } from "@/lib/datas";
 import { brl, msgErro, precoTxt } from "@/lib/formato";
@@ -51,15 +50,6 @@ export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "forne
   const wa = <WaBtn tel={ctx === "cliente" ? f.telefone : tel} msg={waMsg} />;
 
   // link que abre a Google Agenda já com o evento preenchido (não precisa de login no app)
-  const gLink = (() => {
-    const fim = toHM(toMin(b.hora) + b.duracao);
-    const ts = (h: string) => b.data.replace(/-/g, "") + "T" + h.replace(":", "") + "00";
-    const titulo = ctx === "cliente" ? `${b.servico} · ${f.nome}` : `${b.servico} · ${nomeCli}`;
-    const local = ctx === "cliente" ? [f.endereco, f.cidade + "/" + f.uf].filter(Boolean).join(", ") : "";
-    const q = new URLSearchParams({ action: "TEMPLATE", text: titulo, dates: ts(b.hora) + "/" + ts(fim), ctz: "America/Sao_Paulo", details: `Agendado pelo ${MARCA.nome}.`, ...(local ? { location: local } : {}) });
-    return "https://calendar.google.com/calendar/render?" + q.toString();
-  })();
-  const gBtn = <a className="btn sm" href={gLink} target="_blank" rel="noopener"><Ico svg={GCAL} />Google Agenda</a>;
 
   let actions: React.ReactNode = null; let remMsg: string | undefined;
   if (vivo(b) && !past) {
@@ -78,7 +68,7 @@ export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "forne
         {pr.ok && <button className="btn sm" onClick={() => app.agendar({ fornecedorId: f.id, reservaId: b.id })}>Remarcar</button>}
         <button className="btn sm danger" onClick={() => setConfCancel(true)}>Cancelar</button>
         {ctx === "cliente" && (f.geo_lat != null || f.maps_link) && <a className="btn sm" href={mapsUrl(f)} target="_blank" rel="noopener">Como chegar</a>}
-        {gBtn}
+        
         {wa}
       </>;
     }

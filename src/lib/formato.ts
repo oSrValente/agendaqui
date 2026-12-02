@@ -19,6 +19,7 @@ export const buscaGoogle = (nome?: string, end?: string, cidade?: string, uf?: s
 export function msgErro(e: unknown): string {
   const m = (e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e || "")).trim();
   if (/email.*(invalid|not valid|format)|invalid.*email|validate email/i.test(m)) return "Este e-mail não é aceito. Confira se digitou certo ou use outro e-mail.";
+  if (/provider is not enabled|Unsupported provider/i.test(m)) return "O login com Google ainda não está ligado. Use e-mail e senha por enquanto.";
   if (/signups? not allowed|signup.*disabled/i.test(m)) return "Novos cadastros estão desligados no momento.";
   if (/same.*password|different from the old/i.test(m)) return "A nova senha precisa ser diferente da atual.";
   if (/weak password|password.*(short|weak)/i.test(m)) return "A senha precisa ter pelo menos 6 caracteres.";

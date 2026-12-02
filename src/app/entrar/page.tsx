@@ -29,6 +29,16 @@ function Entrar() {
   const entrou = useRef(false);
   const cidades = useCidades();
 
+  // depois do login com Google: preenche o nome que veio da conta
+  useEffect(() => {
+    if (!completar) return;
+    supa().auth.getUser().then(({ data }: { data: { user: { user_metadata?: Record<string, unknown> } | null } }) => {
+      const m = (data.user?.user_metadata || {}) as Record<string, string>;
+      const nome = m.full_name || m.name || "";
+      if (nome) setF((x) => (x.nome ? x : { ...x, nome }));
+    });
+  }, [completar]);
+
   // depois de entrar, vai para a agenda certa
   useEffect(() => {
     if (app.carregando || !app.uid) return;
@@ -109,8 +119,9 @@ function Entrar() {
   const errBox = erros.length > 0 && <div className="errbox" role="alert">{erros.map((e) => <div key={e}>{e}</div>)}</div>;
   const metodos = (verbo: string) => (
     <div className="stack" style={{ gap: 8 }}>
-      <button className="btn auth google" onClick={() => social("google")} disabled={!LOGIN_GOOGLE}><Ico svg={GLOGO} />{verbo} com Google{!LOGIN_GOOGLE && <span className="soon">Em breve</span>}</button>
-      <button className="btn auth apple" onClick={() => social("apple")} disabled={!LOGIN_APPLE}><Ico svg={ALOGO} />{verbo} com Apple{!LOGIN_APPLE && <span className="soon">Em breve</span>}</button>
+      {LOGIN_GOOGLE && <button className="btn auth google" onClick={() => social("google")}><Ico svg={GLOGO} />{verbo} com Google</button>}
+      {/* Apple: pronto no código, aparece quando NEXT_PUBLIC_LOGIN_APPLE=1 */}
+      {LOGIN_APPLE && <button className="btn auth apple" onClick={() => social("apple")}><Ico svg={ALOGO} />{verbo} com Apple</button>}
       <button className="btn auth" onClick={() => { setMetodo("email"); setErros([]); }}>{aba === "criar" ? "Criar com e-mail e senha" : "Entrar com e-mail e senha"}</button>
     </div>
   );
@@ -126,7 +137,7 @@ function Entrar() {
       <p className="muted" style={{ fontSize: ".85rem" }}>Não chegou? Veja a caixa de spam ou promoções.</p>
       <button className="btn" onClick={() => trocarAba("entrar")}>Voltar para Entrar</button></>;
   } else if (aba === "criar" || completar) {
-    if (!metodo) body = <><h2>Criar sua conta</h2><p className="muted">Escolha como quer entrar. Cada conta fica ligada a um único e-mail, um telefone e um CPF.</p>{metodos("Continuar")}</>;
+    if (!metodo && !completar) body = <><h2>Criar sua conta</h2><p className="muted">Escolha como quer entrar. Cada conta fica ligada a um único e-mail, um telefone e um CPF.</p>{metodos("Continuar")}</>;
     else body = <>
       <div className="secthead"><h2>Complete seu cadastro</h2>{!completar && <button className="btn sm" onClick={() => setMetodo(null)}>Trocar forma de acesso</button>}</div>
       {completar && app.email && <p className="muted" style={{ fontSize: ".88rem" }}>Conta: <b>{app.email}</b></p>}
@@ -154,6 +165,7 @@ function Entrar() {
       {errBox}
       <button className="btn primary" onClick={criarConta} disabled={env}>{env ? "Criando…" : completar ? "Concluir cadastro" : "Criar conta"}</button>
       <p className="muted" style={{ fontSize: ".8rem" }}>Seus dados ficam protegidos. O CPF não aparece para os profissionais.</p>
+      {completar && <button className="linkbtn" onClick={app.sair}>Usar outra conta</button>}
     </>;
   } else {
     if (!metodo) body = <><h2>Entrar</h2>{metodos("Entrar")}</>;

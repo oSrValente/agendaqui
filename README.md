@@ -19,7 +19,7 @@ O logotipo divide o nome em duas partes automaticamente.
 - Agenda do cliente com calendário semanal que abre o mês e pode ser arrastado
 - Painel do profissional: Agenda, Clientes, Serviços e preços, Dias e horários (pausa e dias bloqueados), Regras e pagamento (sinal ou integral, prazo de 30 min, remarcação com prazo), Fotos e portfólio, Perfil
 - Reserva para cliente sem cadastro (passa a aparecer para a pessoa se ela criar conta com o mesmo telefone)
-- Tema claro/escuro/automático salvo no perfil; o profissional alterna entre “usar como cliente” e “usar como fornecedor”
+- Tema claro/escuro/automático salvo no perfil; o profissional alterna entre “usar como cliente” e “usar como profissional”
 - As regras de horário são conferidas no banco (função `criar_reserva`), então dois clientes não conseguem pegar o mesmo horário
 
 ## Preparado para a etapa 2 (ainda não ligado)

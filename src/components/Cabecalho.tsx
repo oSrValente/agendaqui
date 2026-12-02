@@ -19,7 +19,7 @@ export function Cabecalho() {
   const trocar = () => {
     const m = app.modoCliente ? "fornecedor" : "cliente";
     app.setModo(m); router.push(m === "cliente" ? "/agenda" : "/painel");
-    app.toast(m === "cliente" ? "Agora você está usando o app como cliente." : "Agora você está usando o app como fornecedor.");
+    app.toast(m === "cliente" ? "Agora você está usando o app como cliente." : "Agora você está usando o app como profissional.");
   };
   return (
     <header className="top"><div className="wrap">
@@ -30,7 +30,7 @@ export function Cabecalho() {
       <div className="navrow">
         <nav className="main">
           {links.map(([h, t]) => <Link key={h} href={h} className={path === h ? "on" : ""}>{t}</Link>)}
-          {app.fornecedor && <button className="modesw" onClick={trocar} title="Trocar a forma de usar o app"><Ico svg={SWAP} />{app.modoCliente ? "Usar como fornecedor" : "Usar como cliente"}</button>}
+          {app.fornecedor && <button className="modesw" onClick={trocar} title="Trocar a forma de usar o app"><Ico svg={SWAP} />{app.modoCliente ? "Usar como profissional" : "Usar como cliente"}</button>}
         </nav>
       </div>
     </div></header>

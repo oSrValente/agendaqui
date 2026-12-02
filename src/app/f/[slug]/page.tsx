@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { Carregando } from "@/components/ui";
 import { supaServidor } from "@/lib/supabase/server";
 import { PaginaFornecedor } from "./PaginaFornecedor";
 
@@ -14,5 +16,5 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  return <PaginaFornecedor slug={slug} />;
+  return <Suspense fallback={<Carregando />}><PaginaFornecedor slug={slug} /></Suspense>;
 }

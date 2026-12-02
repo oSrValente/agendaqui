@@ -137,6 +137,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener("keydown", k);
   }, [avisoSt]);
 
+  // ao entrar numa caixa de texto (clicando ou com Tab), seleciona todo o texto dela
+  useEffect(() => {
+    const TIPOS = /^(text|search|email|tel|url|number|password)$/;
+    const ok = (t: EventTarget | null): t is HTMLInputElement | HTMLTextAreaElement =>
+      (t instanceof HTMLInputElement && TIPOS.test(t.type) && !t.readOnly) || (t instanceof HTMLTextAreaElement && !t.readOnly);
+    let alvo: HTMLInputElement | HTMLTextAreaElement | null = null;
+    const foco = (e: FocusEvent) => { if (!ok(e.target)) return; const el = e.target; alvo = el; setTimeout(() => { try { el.select(); } catch { /* tipo sem seleção */ } }, 0); };
+    const solta = (e: MouseEvent) => { if (alvo && e.target === alvo) { e.preventDefault(); try { alvo.select(); } catch { /* */ } } alvo = null; };
+    document.addEventListener("focusin", foco); document.addEventListener("mouseup", solta);
+    return () => { document.removeEventListener("focusin", foco); document.removeEventListener("mouseup", solta); };
+  }, []);
+
   const modoCliente = !s.fornecedor || modo === "cliente";
   const valor = useMemo<Ctx>(() => ({
     ...s, modo, modoCliente, setModo, tema, setTema, versao, tick, recarregar, toast, aviso, agendar,

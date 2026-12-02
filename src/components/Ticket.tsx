@@ -6,7 +6,7 @@ import { Avatar, Ico, WaBtn, fmtDiaCurto } from "./ui";
 import { GCAL } from "./icones";
 import { rpc } from "@/lib/dados";
 import { fmtDate, hhmm, toHM, toMin } from "@/lib/datas";
-import { brl, msgErro } from "@/lib/formato";
+import { brl, msgErro, precoTxt } from "@/lib/formato";
 import { isPast, mapsUrl, podeRemarcar, statusReal, vivo } from "@/lib/regras";
 import { PRAZO_MIN } from "@/lib/constantes";
 import type { Fornecedor, Perfil, Reserva } from "@/lib/tipos";
@@ -85,7 +85,7 @@ export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "forne
       {aberto && (
         <div className="tdetail">
           <div className="row" style={{ justifyContent: "space-between" }}><span className="time">{b.hora} – {toHM(toMin(b.hora) + b.duracao)}</span>{status}</div>
-          <div>{b.servico} · <span className="price">{brl(b.preco)}</span></div>
+          <div>{b.servico} · <span className="price">{precoTxt(b)}</span></div>
           {payLine}
           {remMsg && <div className="muted" style={{ fontSize: ".8rem" }}>{remMsg}</div>}
           <div style={{ fontSize: ".9rem" }}>{who}</div>

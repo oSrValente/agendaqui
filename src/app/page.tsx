@@ -18,8 +18,16 @@ export default function Busca() {
   const [cat, setCat] = useState(""); const [data, setData] = useState(""); const [periodo, setPeriodo] = useState("");
   const [lista, setLista] = useState<Fornecedor[] | null>(null);
   const [oc, setOc] = useState<Ocupado[]>([]);
+  // por padrão a busca começa na cidade e no estado de quem está usando
+  const [padrao, setPadrao] = useState(false);
+  useEffect(() => {
+    if (padrao || app.carregando) return;
+    setPadrao(true);
+    if (app.perfil?.uf) { setUf(app.perfil.uf); setCidade(app.perfil.cidade || ""); }
+  }, [padrao, app.carregando, app.perfil]);
 
   useEffect(() => {
+    if (!padrao) return;
     let vivo = true;
     (async () => {
       try {
@@ -30,7 +38,7 @@ export default function Busca() {
     })();
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uf, cidade, cat, app.versao]);
+  }, [padrao, uf, cidade, cat, app.versao]);
 
   const cards = useMemo(() => {
     if (!lista) return null;
@@ -52,14 +60,14 @@ export default function Busca() {
       if (data) { date = data; times = slots(p, data, svc.duracao, oc).filter((t) => inPeriod(t, periodo)); }
       else { const n = nextFree(p, svc.duracao, oc, periodo); date = n && n.date; times = n ? n.times : []; }
       if ((data || periodo) && !times.length) continue;
-      const from = Math.min(...p.servicos.map((s) => s.preco));
+      const comPreco = p.servicos.filter((s) => !s.a_combinar); const from = comPreco.length ? Math.min(...comPreco.map((s) => s.preco)) : null;
       out.push(
         <article key={p.id} className="card pcard">{head}
           <p className="muted" style={{ fontSize: ".9rem" }}>{p.descricao}</p>
           <div><div className="label" style={{ marginBottom: 6 }}>{times.length ? `Livre ${date === today() ? "hoje" : fmtDate(date!)} · ${svc.nome}` : "Sem horários livres no momento"}</div>
             <div className="slots">{times.slice(0, 6).map((t) => <button key={t} className="slot" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: svc.id, data: date!, hora: t })}>{t}</button>)}
               {times.length > 6 && <Link className="slot" style={{ textDecoration: "none" }} href={`/f/${p.slug}`}>+{times.length - 6}</Link>}</div></div>
-          <div className="foot"><span className="muted" style={{ fontSize: ".85rem" }}>a partir de <b className="price" style={{ color: "var(--ink)" }}>{brl(from)}</b></span>
+          <div className="foot"><span className="muted" style={{ fontSize: ".85rem" }}>{from === null ? <>Preço <b style={{ color: "var(--ink)" }}>a combinar</b></> : <>a partir de <b className="price" style={{ color: "var(--ink)" }}>{brl(from)}</b></>}</span>
             <span className="row" style={{ gap: 6 }}><Link className="btn sm" href={`/f/${p.slug}`}>Ver perfil</Link>
               <button className="btn sm primary" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: svc.id, data: times.length ? date! : undefined })}>Agendar</button></span></div>
         </article>
@@ -73,7 +81,7 @@ export default function Busca() {
     <>
       <section className="hero">
         <div><div className="label">Agendamento online</div><h1 style={{ marginTop: 6 }}>Encontre um profissional e marque seu horário</h1></div>
-        <p className="lead">Pesquise por estado, cidade, tipo de serviço e horário livre. Escolha o horário e pronto, a reserva aparece na sua agenda e na do fornecedor.</p>
+        <p className="lead">Pesquise por estado, cidade, tipo de serviço e horário livre. Escolha o horário e pronto, a reserva aparece na sua agenda e na do profissional.</p>
         <form className="search" onSubmit={(e) => e.preventDefault()}>
           <label className="field q"><span>Serviço ou profissional</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ex.: corte, fisioterapia, banho" /></label>
           <label className="field"><span>Tipo de serviço</span><select value={cat} onChange={(e) => setCat(e.target.value)}><option value="">Todos</option>{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
@@ -85,10 +93,10 @@ export default function Busca() {
       </section>
       {!cards ? <Carregando /> : <>
         <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
-          <h2>{cards.length} {cards.length === 1 ? "fornecedor encontrado" : "fornecedores encontrados"}</h2>
+          <h2>{cards.length} {cards.length === 1 ? "profissional encontrado" : "profissionais encontrados"}</h2>
           {anyFilter && <button className="btn sm" onClick={() => { setQ(""); setUf(""); setCidade(""); setCat(""); setData(""); setPeriodo(""); }}>Limpar filtros</button>}
         </div>
-        {cards.length ? <div className="results">{cards}</div> : <div className="empty">Nenhum fornecedor com esses filtros. Tente outro dia ou horário, ou limpe os filtros.</div>}
+        {cards.length ? <div className="results">{cards}</div> : <div className="empty">Nenhum profissional com esses filtros. Tente outro dia ou horário, ou limpe os filtros.</div>}
       </>}
     </>
   );

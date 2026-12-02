@@ -335,10 +335,18 @@ nav.main a img.avatar{border-radius:50%}
 
 /* ---- adições do site ---- */
 body{margin:0;min-height:100vh;display:flex;flex-direction:column}
-main{flex:1}
+main{flex:1;width:100%;box-sizing:border-box}
+input[type=checkbox],input[type=radio]{width:auto}
 .logo span{white-space:nowrap}
 .soon{font-size:.72rem;font-weight:600;color:var(--muted);background:var(--surface-2);border-radius:999px;padding:2px 8px}
 .btn.auth:disabled{opacity:.55}
 .loading{padding:40px 0;text-align:center;color:var(--muted)}
 .okbox{background:var(--ok-soft);color:var(--ok);border-radius:8px;padding:10px 12px;font-size:.9rem}
 .linkbtn{border:0;background:none;color:var(--accent);cursor:pointer;padding:0;font-size:.85rem;text-decoration:underline}
+@media (max-width:600px){
+  table.svcs.edit thead{display:none}
+  table.svcs.edit tr{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:6px;padding:10px 0;border-bottom:1px solid var(--line);align-items:start}
+  table.svcs.edit td{padding:0;border:0}
+  table.svcs.edit td:first-child{grid-column:1/-1}
+}
+table.svcs.edit select{padding-inline:6px 2px}

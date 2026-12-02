@@ -4,7 +4,7 @@ import { useApp } from "./App";
 import { CalendarioMes, Carregando } from "./ui";
 import { fornecedorPorId, ocupados as buscarOcupados, perfisPorIds, reservasDoFornecedor, rpc } from "@/lib/dados";
 import { addDays, fmtDate, iso, today } from "@/lib/datas";
-import { brl, msgErro } from "@/lib/formato";
+import { brl, fmtDur, msgErro, precoTxt } from "@/lib/formato";
 import { exigido, isOpen, nextFree, slots } from "@/lib/regras";
 import { PRAZO_MIN } from "@/lib/constantes";
 import { supa } from "@/lib/supabase/client";
@@ -72,7 +72,7 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
   const own = f.dono_id === app.uid;
   const free = slots(f, data, svc.duracao, oc, opts.reservaId);
   const horaOk = hora && free.includes(hora) ? hora : null;
-  const ex = own ? 0 : exigido(f, svc.preco);
+  const ex = own || svc.a_combinar ? 0 : exigido(f, svc.preco);
   const t = today();
   const maxMonth = iso(new Date(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1 + 3, 1)).slice(0, 7);
 
@@ -139,7 +139,7 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
 
         <label className="field"><span>Serviço</span>
           <select value={svc.id} onChange={(e) => { setServicoId(e.target.value); setHora(null); }}>
-            {f.servicos.map((s) => <option key={s.id} value={s.id}>{s.nome} · {s.duracao} min · {brl(s.preco)}</option>)}
+            {f.servicos.map((s) => <option key={s.id} value={s.id}>{s.nome} · {fmtDur(s.duracao)} · {precoTxt(s)}</option>)}
           </select>
         </label>
 
@@ -155,7 +155,7 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
 
         <div className="card" style={{ background: "var(--surface-2)", border: 0, padding: 12 }}>
           <div className="row" style={{ justifyContent: "space-between" }}>
-            <span>{svc.nome}{horaOk && <> · <b>{fmtDate(data)}, {horaOk}</b></>}</span><b className="price">{brl(svc.preco)}</b>
+            <span>{svc.nome}{horaOk && <> · <b>{fmtDate(data)}, {horaOk}</b></>}</span><b className="price">{precoTxt(svc)}</b>
           </div>
         </div>
         {ex > 0 && !editar && (

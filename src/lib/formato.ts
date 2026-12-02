@@ -35,3 +35,7 @@ export function msgErro(e: unknown): string {
   if (/Database error saving new user/i.test(m)) return "Não foi possível criar a conta. Confira os dados e tente de novo.";
   return m || "Algo deu errado. Tente de novo.";
 }
+/** duração em horas e minutos: 45 → "45 min", 60 → "1h", 90 → "1h 30min" */
+export const fmtDur = (m: number) => { const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h}h ${r}min` : `${h}h`) : `${r} min`; };
+/** preço do serviço ou da reserva, respeitando "a combinar" */
+export const precoTxt = (s: { preco: number; a_combinar?: boolean }) => (s.a_combinar ? "A combinar" : brl(s.preco));

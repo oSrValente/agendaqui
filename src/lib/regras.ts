@@ -14,6 +14,8 @@ export const isOpen = (p: Fornecedor, date: string) => {
   return !!(h && h.ativo) && !(p.bloqueios || []).includes(date);
 };
 
+/** os horários saem no ritmo do serviço mais rápido (sem serviço, vale o intervalo salvo) */
+export const passoAgenda = (p: Fornecedor) => Math.max(5, p.servicos?.length ? Math.min(...p.servicos.map((s) => s.duracao)) : p.intervalo || 30);
 /** horários livres no intervalo escolhido pelo profissional (padrão 30 min), descontando pausa, reservas e o que já passou */
 export function slots(p: Fornecedor, date: string, dur: number, ocupados: Ocupado[], ignoreId?: string | null) {
   if (!isOpen(p, date) || date < today()) return [];
@@ -24,7 +26,7 @@ export function slots(p: Fornecedor, date: string, dur: number, ocupados: Ocupad
   (p.bloqueios_h || []).filter((b) => b.data === date).forEach((b) => busy.push([toMin(b.de), toMin(b.ate)]));
   const limit = date === today() ? nowMin() : -1;
   const out: string[] = [];
-  const passo = p.intervalo || 30;
+  const passo = passoAgenda(p);
   for (let t = st; t + dur <= en; t += passo) {
     if (t <= limit) continue;
     if (pi !== null && pf !== null && t < pf && t + dur > pi) continue;

@@ -1,15 +1,15 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/components/App";
 import { Avatar, Carregando, GoogleAgendaCard, GoogleEmpresaCard, Ico, Lock, TemaCard, WaBtn } from "@/components/ui";
 import { GLOGO } from "@/components/icones";
 import { useRecorte } from "@/components/Recorte";
-import { apagarFoto, perfisPorIds, reservasDoFornecedor, subirFoto } from "@/lib/dados";
+import { apagarFoto, perfisPorIds, reservasDoFornecedor, rpc, subirFoto } from "@/lib/dados";
 import { addDays, fmtBR, fmtDate, toHM, toMin, today } from "@/lib/datas";
 import { brl, buscaGoogle, digits, fmtDur, initials, msgErro, precoTxt } from "@/lib/formato";
-import { coverStyle, exigido, isPast, lerLinkMaps, pagTexto, statusReal, vivo } from "@/lib/regras";
+import { coverStyle, exigido, isPast, passoAgenda, lerLinkMaps, pagTexto, statusReal, vivo } from "@/lib/regras";
 import { CATS, DIAS_LONG, MAPSRE, MAXPORT, ORDEM, UFN } from "@/lib/constantes";
 import { useCidades } from "@/lib/cidades";
 import { supa } from "@/lib/supabase/client";
@@ -49,6 +49,21 @@ export function AbaGestao({ p, aba, novo }: { p: Fornecedor; aba: string; novo: 
 
 type Removido = { chave: string; nome: string; voltou: boolean };
 
+/** adiciona à lista um cliente que já tem conta no site, pelo CPF */
+function AddCpf() {
+  const app = useApp(); const [cpf, setCpf] = useState(""); const [env, setEnv] = useState(false);
+  async function ok(e: React.FormEvent) {
+    e.preventDefault(); if (env) return;
+    if (![11, 14].includes(digits(cpf).length)) { app.toast("Digite o CPF completo."); return; }
+    setEnv(true);
+    try { const r = await rpc<{ nome: string }>("adicionar_cliente_cpf", { p_cpf: cpf }); setCpf(""); await app.recarregar(); app.toast(`${r.nome} entrou na sua lista de clientes.`); }
+    catch (er) { app.toast(msgErro(er)); } finally { setEnv(false); }
+  }
+  return <form className="addcpf" onSubmit={ok}>
+    <input inputMode="numeric" aria-label="CPF do cliente" placeholder="Adicionar cliente pelo CPF" value={cpf} onChange={(e) => setCpf(e.target.value)} maxLength={18} />
+    <button className="btn sm primary" disabled={env}>{env ? "Buscando…" : "Adicionar"}</button></form>;
+}
+
 type LinhaCli = { key: string; c?: Perfil; nome: string; tel: string; feitos: number; gasto: number; ultimo: string | null; proximo: Reserva | null };
 function AbaClientes({ p, rs, clis, vinc, rem, setRem }: { p: Fornecedor; rs: Reserva[]; clis: Record<string, Perfil>; vinc: string[]; rem: Removido[]; setRem: (r: Removido[]) => void }) {
   const app = useApp(); const [q, setQ] = useState(""); const [conf, setConf] = useState<string | null>(null);
@@ -82,6 +97,7 @@ function AbaClientes({ p, rs, clis, vinc, rem, setRem }: { p: Fornecedor; rs: Re
   return <>
     <div className="secthead" style={{ marginBottom: 12 }}><h2>Meus clientes <span className="muted" style={{ fontWeight: 400, fontSize: "1rem" }}>({all.length})</span></h2>
       <input type="search" placeholder="Buscar por nome ou telefone" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 280 }} /></div>
+    <AddCpf />
     {voltaram.map((x) => <div key={x.chave} className="card voltou">
       <span><b>{map[x.chave]?.nome || x.nome || "Um cliente"}</b> que você tirou da lista agendou de novo. Quer colocar de volta na sua lista de clientes?</span>
       <div className="row" style={{ gap: 6 }}><button className="btn sm primary" onClick={() => decidir(x, true)}>Voltar para a lista</button><button className="btn sm" onClick={() => decidir(x, false)}>Manter fora</button></div>
@@ -119,9 +135,15 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
   const upd = (id: string, k: keyof Servico, v: string | number | boolean) => setDraft(draft!.map((s) => (s.id === id ? { ...s, [k]: k === "nome" || k === "descricao" || k === "a_combinar" || k === "dur_a_combinar" ? v : Number(v) || 0 } : s)));
   const durH = (s: Servico) => Math.floor(s.duracao / 60), durM = (s: Servico) => s.duracao % 60;
 
+  async function reordenar(l: Servico[]) {
+    const { error } = await supa().from("servicos").upsert(l.map((s, i) => ({ id: s.id, fornecedor_id: p.id, nome: s.nome, descricao: s.descricao || "", duracao: s.duracao, preco: s.preco, a_combinar: s.a_combinar, dur_a_combinar: s.dur_a_combinar, ordem: i })));
+    if (error) { app.toast(msgErro(error)); return; }
+    await app.recarregar(); app.toast("Ordem salva.");
+  }
+
   async function salvar() {
     if (!draft) return;
-    const erro = conferirServicos(draft, p.dur_min); if (erro) { app.toast(erro); return; }
+    const erro = conferirServicos(draft); if (erro) { app.toast(erro); return; }
     setEnv(true);
     try {
       const fora = p.servicos.filter((s) => !draft.find((d) => d.id === s.id)).map((s) => s.id);
@@ -163,9 +185,14 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
     <div className="card stack"><div className="secthead"><h3>Serviços e preços</h3>
       <div className="row"><button className="btn sm primary" onClick={() => setJanela("salvar")}>+ Adicionar serviço</button><button className="btn sm" onClick={() => setDraft(p.servicos.map((s) => ({ ...s })))}>Editar serviços</button></div></div><Lock />
       {!p.servicos.length ? <div className="empty">Nenhum serviço cadastrado ainda. Clique em <b>+ Adicionar serviço</b> para criar o primeiro, com nome, duração e preço (ou preço a combinar).</div> : (
-        <div className="tablewrap"><table className="svcs"><thead><tr><th>Serviço</th><th>Duração</th><th>Preço</th>{p.pag_modo !== "nenhum" && <th>Cobrado antecipado</th>}</tr></thead><tbody>
-          {p.servicos.map((s) => <tr key={s.id}><td>{s.nome}{s.descricao && <div className="muted svcd">{s.descricao}</div>}</td><td>{s.dur_a_combinar ? <>A combinar <span className="muted">(reserva {fmtDur(s.duracao)})</span></> : fmtDur(s.duracao)}</td><td className="price">{precoTxt(s)}</td>{p.pag_modo !== "nenhum" && <td className="price">{s.a_combinar || s.dur_a_combinar ? <span className="muted">Nada</span> : brl(exigido(p, s.preco))}</td>}</tr>)}
-        </tbody></table></div>)}
+        <>{p.servicos.length > 1 && <p className="muted" style={{ fontSize: ".85rem", margin: 0 }}>Segure em <b>⠿</b> e arraste para mudar a ordem em que os serviços aparecem.</p>}
+        <Arrastavel itens={p.servicos} aoSoltar={reordenar} render={(s, alca) => (
+          <div className="svcbloco">{alca}
+            <div className="svcb-nome"><b>{s.nome}</b>{s.descricao && <div className="muted svcd">{s.descricao}</div>}</div>
+            <div className="svcb-info"><span>{s.dur_a_combinar ? <>A combinar <span className="muted">(reserva {fmtDur(s.duracao)})</span></> : fmtDur(s.duracao)}</span>
+              <b className="price">{precoTxt(s)}</b>
+              {p.pag_modo !== "nenhum" && <small className="muted">Antecipado: {s.a_combinar || s.dur_a_combinar ? "nada" : brl(exigido(p, s.preco))}</small>}</div>
+          </div>)} /></>)}
       {janela && <NovoServico p={p} fechar={() => setJanela(null)} pronto={async (n) => {
         const { error } = await supa().from("servicos").insert({ id: n.id, fornecedor_id: p.id, nome: n.nome, descricao: n.descricao, duracao: n.duracao, preco: n.a_combinar ? 0 : n.preco, a_combinar: n.a_combinar, dur_a_combinar: n.dur_a_combinar, ordem: p.servicos.length });
         if (error) { app.toast(msgErro(error)); return; }
@@ -175,24 +202,49 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
   );
 }
 
-function conferirServicos(l: Servico[], durMin: number): string {
+/** lista de blocos que podem ser arrastados (dedo ou mouse) pela alça ⠿ */
+function Arrastavel<T extends { id: string }>({ itens, aoSoltar, render }: { itens: T[]; aoSoltar: (l: T[]) => void; render: (x: T, alca: React.ReactNode) => React.ReactNode }) {
+  const [ordem, setOrdem] = useState<T[]>(itens);
+  const [arr, setArr] = useState<string | null>(null);
+  const refs = useRef<Record<string, HTMLDivElement | null>>({});
+  useEffect(() => { if (!arr) setOrdem(itens); }, [itens, arr]);
+  const mover = (y: number) => {
+    if (!arr) return;
+    const outros = ordem.filter((x) => x.id !== arr);
+    let pos = 0;
+    outros.forEach((x) => { const r = refs.current[x.id]?.getBoundingClientRect(); if (r && y > r.top + r.height / 2) pos++; });
+    const eu = ordem.find((x) => x.id === arr)!;
+    const nova = [...outros.slice(0, pos), eu, ...outros.slice(pos)];
+    if (nova.some((x, i) => x.id !== ordem[i].id)) setOrdem(nova);
+  };
+  const soltar = () => {
+    if (!arr) return; setArr(null);
+    if (ordem.some((x, i) => x.id !== itens[i]?.id)) aoSoltar(ordem);
+  };
+  return <div className="arrlista">{ordem.map((x) => (
+    <div key={x.id} ref={(el) => { refs.current[x.id] = el; }} className={"arritem" + (arr === x.id ? " arrastando" : "")}>
+      {render(x, itens.length > 1 ? <span className="alca" role="button" aria-label="Arrastar para mudar a ordem" title="Arrastar"
+        onPointerDown={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setArr(x.id); }}
+        onPointerMove={(e) => mover(e.clientY)} onPointerUp={soltar} onPointerCancel={soltar}>⠿</span> : null)}
+    </div>))}</div>;
+}
+
+function conferirServicos(l: Servico[]): string {
   if (l.some((s) => !s.nome.trim())) return "Dê um nome para cada serviço.";
   if (l.some((s) => s.duracao < 5)) return "Informe a duração de cada serviço.";
   if (l.some((s) => s.duracao > 720)) return "A duração máxima é de 12 horas.";
-  const curto = l.find((s) => s.duracao < durMin);
-  if (curto) return `"${curto.nome.trim()}" é mais curto que o seu tempo mínimo de serviço (${fmtDur(durMin)}). Mude a duração ou o tempo mínimo em Dias e horários.`;
   return "";
 }
 
 /** janela com os campos de um serviço novo */
 function NovoServico({ p, fechar, pronto }: { p: Fornecedor; fechar: () => void; pronto: (s: Servico) => Promise<void> }) {
   const app = useApp();
-  const [s, setS] = useState<Servico>({ id: crypto.randomUUID(), fornecedor_id: p.id, nome: "", descricao: "", duracao: Math.max(60, p.dur_min), preco: 0, a_combinar: false, dur_a_combinar: false, ordem: 0 });
+  const [s, setS] = useState<Servico>({ id: crypto.randomUUID(), fornecedor_id: p.id, nome: "", descricao: "", duracao: 60, preco: 0, a_combinar: false, dur_a_combinar: false, ordem: 0 });
   const [env, setEnv] = useState(false);
   const h = Math.floor(s.duracao / 60), m = s.duracao % 60;
   async function ok() {
     const n = { ...s, nome: s.nome.trim(), descricao: (s.descricao || "").trim() };
-    const erro = conferirServicos([n], p.dur_min); if (erro) { app.toast(erro); return; }
+    const erro = conferirServicos([n]); if (erro) { app.toast(erro); return; }
     setEnv(true); try { await pronto(n); } finally { setEnv(false); }
   }
   return (
@@ -283,7 +335,7 @@ function AbaHorarios({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
             <td><select value={x.pausaFim} onChange={(e) => set(d, "pausaFim", e.target.value)}>{opt("—")}</select></td></tr>; })}
         </tbody></table></div>
         <div className="row"><button className="btn primary" onClick={salvar}>Salvar horários</button><button className="btn" onClick={() => setH(null)}>Cancelar</button>
-          <span className="muted" style={{ fontSize: ".85rem" }}>Os horários livres saem a cada {fmtDur(p.intervalo)}, descontando a pausa e as reservas já feitas.</span></div>
+          <span className="muted" style={{ fontSize: ".85rem" }}>Os horários livres saem a cada {fmtDur(passoAgenda(p))}, descontando a pausa e as reservas já feitas.</span></div>
       </div>
     )}
     <div className="card stack"><h3>Bloquear horários</h3>
@@ -307,30 +359,13 @@ function AbaHorarios({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
   </div>;
 }
 
-const INTERVALOS = [10, 15, 20, 30, 40, 45, 60, 90, 120];
-const MINIMOS = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 function IntervaloCard({ p }: { p: Fornecedor }) {
-  const app = useApp();
-  const [d, setD] = useState<{ intervalo: number; dur_min: number } | null>(null);
-  async function salvar() {
-    if (!d) return;
-    const curtos = p.servicos.filter((s) => s.duracao < d.dur_min);
-    if (curtos.length) { app.toast(`Estes serviços são mais curtos que ${fmtDur(d.dur_min)}: ${curtos.map((s) => s.nome).join(", ")}. Ajuste a duração deles antes.`); return; }
-    if (await salvarForn(app, p.id, d, "Regras de agendamento salvas.")) setD(null);
-  }
-  if (!d) return (
-    <div className="card stack"><div className="secthead"><h3>Agendamento</h3><button className="btn sm" onClick={() => setD({ intervalo: p.intervalo, dur_min: p.dur_min })}>Editar</button></div><Lock />
-      <dl className="view"><dt>Horários a cada</dt><dd>{fmtDur(p.intervalo)}</dd><dt>Tempo mínimo de um serviço</dt><dd>{fmtDur(p.dur_min)}</dd></dl>
-      <p className="muted" style={{ fontSize: ".82rem" }}>Ex.: com horários a cada 30 min, o cliente vê 08:00, 08:30, 09:00…</p></div>
-  );
+  const mais = p.servicos.length ? p.servicos.reduce((a, b) => (b.duracao < a.duracao ? b : a)) : null;
+  const passo = passoAgenda(p);
   return (
-    <div className="card stack"><h3>Editar agendamento</h3>
-      <div className="split">
-        <label className="field"><span>Mostrar horários a cada</span><select value={d.intervalo} onChange={(e) => setD({ ...d, intervalo: Number(e.target.value) })}>{INTERVALOS.map((m) => <option key={m} value={m}>{fmtDur(m)}</option>)}</select></label>
-        <label className="field"><span>Tempo mínimo de um serviço</span><select value={d.dur_min} onChange={(e) => setD({ ...d, dur_min: Number(e.target.value) })}>{MINIMOS.map((m) => <option key={m} value={m}>{fmtDur(m)}</option>)}</select></label>
-      </div>
-      <div className="row"><button className="btn primary" onClick={salvar}>Salvar</button><button className="btn" onClick={() => setD(null)}>Cancelar</button></div>
-    </div>
+    <div className="card stack"><div className="secthead"><h3>Agendamento</h3></div>
+      <dl className="view"><dt>Horários a cada</dt><dd>{fmtDur(passo)}</dd></dl>
+      <p className="muted" style={{ fontSize: ".82rem" }}>{mais ? <>Igual ao seu serviço mais rápido ({mais.nome}). </> : null}Ex.: com horários a cada {fmtDur(passo)}, o cliente vê 08:00, {toHM(480 + passo)}, {toHM(480 + 2 * passo)}…</p></div>
   );
 }
 

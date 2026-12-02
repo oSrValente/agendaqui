@@ -48,6 +48,11 @@ export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "forne
     ? `Olá! Tenho um horário marcado: ${b.servico}, ${fmtDate(b.data)} às ${b.hora}.`
     : `Olá, ${nomeCli.split(" ")[0]}! Aqui é ${f.nome}, sobre seu horário de ${b.servico} em ${fmtDate(b.data)} às ${b.hora}.`;
   const wa = <WaBtn tel={ctx === "cliente" ? f.telefone : tel} msg={waMsg} />;
+  // pedido que o profissional precisa confirmar: o WhatsApp fica à vista, sem abrir o agendamento
+  const combinarJa = pend && !past && (b.a_combinar || b.dur_a_combinar);
+  const combMsg = ctx === "cliente"
+    ? `Olá! Pedi um horário pelo app: ${b.servico}, ${fmtDate(b.data)} às ${b.hora}. Podemos combinar ${b.a_combinar && b.dur_a_combinar ? "o valor e o tempo" : b.a_combinar ? "o valor" : "o tempo"}?`
+    : `Olá, ${nomeCli.split(" ")[0]}! Aqui é ${f.nome}, sobre o seu pedido de ${b.servico} em ${fmtDate(b.data)} às ${b.hora}.`;
 
   // link que abre a Google Agenda já com o evento preenchido (não precisa de login no app)
 
@@ -83,11 +88,13 @@ export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "forne
 
   return (
     <div className={`ticket ${cancel || expir ? "cancel" : ""} ${aberto ? "open" : ""}`}>
-      <button className="tbar" onClick={() => { setOpen(!aberto); setConfCancel(false); }} aria-expanded={aberto} aria-label={`${fmtDate(b.data)}, ${b.hora}, ${nome}`}>
-        <span className={`tdot ${dot}`} /><span className="tday">{fmtDiaCurto(b.data)}</span><span className="twho">{nome}</span>
+      <button className="tbar" onClick={() => { setOpen(!aberto); setConfCancel(false); }} aria-expanded={aberto} aria-label={`${fmtDate(b.data)}, ${b.hora}, ${ctx === "cliente" ? b.servico + ", " : ""}${nome}`}>
+        <span className={`tdot ${dot}`} /><span className="tday">{fmtDiaCurto(b.data)}</span><span className="twho">{ctx === "cliente" ? <>{b.servico}<span className="muted"> · {f.nome}</span></> : nome}</span>
         <span className="ttime">{gcal && <span className="gcal" title="Na sua Google Agenda"><Ico svg={GCAL} /></span>}{b.hora}</span>
         <svg className="chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
+      {combinarJa && !aberto && <div className="tcomb"><span>{ctx === "cliente" ? "Aguardando o profissional confirmar." : "Pedido aguardando sua confirmação."}</span>
+        <WaBtn tel={ctx === "cliente" ? f.telefone : tel} msg={combMsg} texto={ctx === "cliente" ? "Combinar pelo WhatsApp" : "Falar com o cliente"} /></div>}
       {aberto && (
         <div className="tdetail">
           <div className="row" style={{ justifyContent: "space-between" }}><span className="time">{b.hora} – {toHM(toMin(b.hora) + b.duracao)}</span>{status}</div>

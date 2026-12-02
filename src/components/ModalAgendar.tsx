@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "./App";
 import { CalendarioMes, Carregando } from "./ui";
 import { fornecedorPorId, ocupados as buscarOcupados, perfisPorIds, reservasDoFornecedor, rpc } from "@/lib/dados";
-import { addDays, fmtDate, iso, today } from "@/lib/datas";
+import { addDays, fmtDate, fmtDateM, iso, today, toHM, toMin } from "@/lib/datas";
 import { brl, digits, durTxt, fmtDur, msgErro, precoTxt, waUrl } from "@/lib/formato";
 import { MARCA } from "@/config/marca";
 import { exigido, isOpen, nextFree, servicoMaisCurto, slots } from "@/lib/regras";
@@ -128,6 +128,9 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
   const horaOk = escolhido && hora && free.includes(hora) ? hora : null;
   const selHora = uAtiva ? (tempos[uAtiva.k]?.data === data ? tempos[uAtiva.k].hora : null) : horaOk;
   const prontos = multi && unidades.every((u) => tempos[u.k]);
+  // vários serviços: os horários já marcados neste dia aparecem selecionados na grade junto com os livres
+  const marcados = multi ? unidades.filter((u) => tempos[u.k]?.data === data).map((u) => ({ h: tempos[u.k].hora, u })) : [];
+  const grade = [...new Set([...free, ...marcados.map((m) => m.h)])].sort();
   const escolherHora = (x: string) => {
     if (!uAtiva) { setHora(x); return; }
     const novo = { ...tempos, [uAtiva.k]: { data, hora: x } }; setTempos(novo);
@@ -154,11 +157,11 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
         const de = antes ? `${fmtDate(antes.data)} às ${antes.hora}` : "";
         if (own) {
           const msg = `Olá${antes?.nome ? ", " + antes.nome.split(" ")[0] : ""}! Aqui é ${f.nome}. Precisei remarcar seu horário de ${nomes}${de ? ` de ${de}` : ""} para ${fmtDate(data)} às ${horaOk}. Qualquer dúvida, me chame por aqui.`;
-          app.aviso("Reserva remarcada", `${nomes}, ${fmtDate(data)} às ${horaOk}. Avise o cliente pelo WhatsApp.`,
+          app.aviso("Reserva remarcada", `${nomes}, ${fmtDateM(data)} às ${horaOk}. Avise o cliente pelo WhatsApp.`,
             antes && digits(antes.tel).length >= 10 ? { acao: { texto: "Avisar o cliente no WhatsApp", href: waUrl(antes.tel, msg), wa: true } } : undefined);
         } else {
           const msg = `Olá! Remarquei pelo ${MARCA.nome} meu horário de ${nomes}${de ? ` de ${de}` : ""} para ${fmtDate(data)} às ${horaOk}.`;
-          app.aviso("Reserva remarcada", `${nomes}, ${fmtDate(data)} às ${horaOk}. Avise ${f.nome} pelo WhatsApp.`,
+          app.aviso("Reserva remarcada", `${nomes}, ${fmtDateM(data)} às ${horaOk}. Avise ${f.nome} pelo WhatsApp.`,
             digits(f.telefone).length >= 10 ? { acao: { texto: "Avisar o profissional no WhatsApp", href: waUrl(f.telefone, msg), wa: true } } : undefined);
         }
         return;
@@ -227,10 +230,10 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
     <div className="overlay" onClick={fundo}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
         <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}>
-          <div><div className="label">{f.nome}</div><h2 id="mTitle">{editar ? "Remarcar reserva" : own ? "Agendar um cliente" : "Novo agendamento"}</h2></div>
+          <div>{!editar && <div className="label">{f.nome}</div>}<h2 id="mTitle">{editar ? "Remarcar reserva" : own ? "Agendar um cliente" : "Novo agendamento"}</h2>
+            {editar && antes && <div className="rmcli">{own ? <>Cliente: <b>{antes.nome || "Cliente"}</b></> : <b>{f.nome}</b>}<div className="muted">Horário atual: {fmtDate(antes.data)} às {antes.hora}</div></div>}</div>
           <button className="btn sm" onClick={fechar} aria-label="Fechar">✕</button>
         </div>
-        {editar && antes && <div className="rmcli">{own ? <>Cliente: <b>{antes.nome || "Cliente"}</b></> : <>Com <b>{f.nome}</b></>}<span className="muted"> · era {fmtDate(antes.data)} às {antes.hora}</span></div>}
 
         {own && !editar && (
           <>
@@ -271,10 +274,11 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
             <span style={{ minWidth: 0 }}>+ {s.nome} <span className="muted">· {durTxt(s)} · {precoTxt(s)}</span></span>
             <span className="row" style={{ flexWrap: "nowrap", gap: 6 }}><Qtd id={s.id} /><button className="btn sm" aria-label={`Tirar ${s.nome}`} onClick={() => { setExtras(extras.filter((x) => x !== s.id)); setHora(null); }}>✕</button></span></div>))}
         {outros.length > 0 && (
+          <label className="selbtn"><span>+ Adicionar outro serviço</span>
           <select aria-label="Adicionar outro serviço" value="" onChange={(e) => { if (e.target.value) { setExtras([...extras, e.target.value]); setHora(null); } }}>
-            <option value="">+ Adicionar outro serviço</option>
+            <option value="" disabled>Adicionar outro serviço</option>
             {outros.map((s) => <option key={s.id} value={s.id}>{s.nome} · {durTxt(s)} · {precoTxt(s)}</option>)}
-          </select>
+          </select></label>
         )}
 
         <CalendarioMes month={mes} setMonth={setMes} sel={data} minMonth={t.slice(0, 7)} maxMonth={maxMonth}
@@ -287,18 +291,22 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
               onClick={() => { setAtivo(u.k); if (tm) { setData(tm.data); setMes(tm.data.slice(0, 7)); } }}>
               <span>{i + 1}. {nomeU(u)} <small className="muted">· {fmtDur(u.s.duracao)}</small></span>
               <b>{tm ? `${fmtDate(tm.data)}, ${tm.hora}` : u.k === uAtiva?.k ? "Escolha abaixo" : "Sem horário"}</b></button>); })}</div>
-          <small className="muted" style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>Toque num serviço para escolher ou trocar o horário dele.</small></div>}
+          <small className="muted" style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>Toque em {unidades.length} horários na grade, um para cada serviço (o número mostra qual é qual). Toque de novo num horário para desmarcar.</small></div>}
 
         <div className="field"><span>{uAtiva ? `Horários para ${nomeU(uAtiva)} em ${fmtDate(data)}` : `Horários livres em ${fmtDate(data)}`}</span>
-          {free.length
-            ? <div className="slots">{free.map((x) => <button key={x} className={`slot ${x === selHora ? "sel" : ""}`} onClick={() => escolherHora(x)}>{x}</button>)}</div>
+          {grade.length
+            ? <div className="slots">{grade.map((x) => { const m = marcados.find((y) => y.h === x); const n = m ? unidades.findIndex((u) => u.k === m.u.k) + 1 : 0;
+                return <button key={x} className={`slot ${x === selHora || m ? "sel" : ""}`} aria-pressed={!!m} title={m ? `${nomeU(m.u)}: toque para desmarcar` : undefined}
+                  onClick={() => { if (m) { const nv = { ...tempos }; delete nv[m.u.k]; setTempos(nv); setAtivo(m.u.k); } else escolherHora(x); }}>{x}{n > 0 && <sup className="slotn">{n}</sup>}</button>; })}</div>
             : <p className="muted">{isOpen(f, data) ? "Sem horários livres neste dia." : "Fechado neste dia."} Escolha outro dia no calendário.</p>}
         </div>
 
         <div className="card" style={{ background: "var(--surface-2)", border: 0, padding: 12 }}>
           <div className="row" style={{ justifyContent: "space-between" }}>
-            <span>{nomes}{!multi && horaOk && <> · <b>{fmtDate(data)}, {horaOk}</b></>}</span><b className="price">{precoTxt(total)}{total.a_combinar && total.preco > 0 ? " + " + brl(total.preco) : ""}</b>
+            <span>{nomes}{!multi && horaOk && <> · <b>{fmtDate(data)}, {horaOk} às {toHM(toMin(horaOk) + dur)}</b></>}</span><b className="price">{precoTxt(total)}{total.a_combinar && total.preco > 0 ? " + " + brl(total.preco) : ""}</b>
           </div>
+          {multi && unidades.some((u) => tempos[u.k]) && <ul className="resumo">{unidades.filter((u) => tempos[u.k]).sort((a, b) => (tempos[a.k].data + tempos[a.k].hora).localeCompare(tempos[b.k].data + tempos[b.k].hora)).map((u) =>
+            <li key={u.k}>{nomeU(u)}: <b>{fmtDate(tempos[u.k].data)}, {tempos[u.k].hora} às {toHM(toMin(tempos[u.k].hora) + u.s.duracao)}</b></li>)}</ul>}
           {(escolhidos.length > 1 || q(svc.id) > 1) && <div className="muted" style={{ fontSize: ".82rem" }}>{multi ? `${unidades.length} agendamentos, um em cada horário escolhido.` : `Tempo total: ${total.dur_a_combinar ? `a combinar (reserva ${fmtDur(dur)})` : fmtDur(dur)}`}</div>}
         </div></>}
         {escolhido && combinar && !own && !editar && (

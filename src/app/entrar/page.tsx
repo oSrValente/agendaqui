@@ -20,7 +20,7 @@ function Entrar() {
   const app = useApp(); const router = useRouter(); const sp = useSearchParams();
   const completar = sp.get("completar") === "1";
   const volta = sp.get("volta");
-  const [aba, setAba] = useState<"criar" | "entrar">(sp.get("aba") === "entrar" || sp.get("pronto") ? "entrar" : "criar");
+  const [aba, setAba] = useState<"criar" | "entrar">(sp.get("aba") === "criar" && !sp.get("pronto") ? "criar" : "entrar");
   const [metodo, setMetodo] = useState<null | "email">(completar ? "email" : null);
   const [f, setF] = useState<Form>(vazio);
   const [erros, setErros] = useState<string[]>(sp.get("erro") === "link" ? ["O link expirou ou já foi usado. Entre com e-mail e senha, ou peça outro link."] : []);

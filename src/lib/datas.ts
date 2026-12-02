@@ -15,6 +15,8 @@ export const dow = (s: string) => parse(s).getDay();
 export const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 export const toHM = (n: number) => String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0");
 export const fmtDate = (s: string) => { const d = parse(s); return DIAS[d.getDay()] + ", " + d.getDate() + " " + MESES[d.getMonth()]; };
+/** igual a fmtDate, com o mês em maiúsculas (ex.: "Qua, 2 DEZ") */
+export const fmtDateM = (s: string) => { const d = parse(s); return DIAS[d.getDay()] + ", " + d.getDate() + " " + MESES[d.getMonth()].toUpperCase(); };
 export const fmtBR = (s?: string | null) => { if (!s) return ""; const [y, m, d] = s.split("-"); return d + "/" + m + "/" + y; };
 export const idade = (s?: string | null) => { if (!s) return null; const b = parse(s), n = parse(today()); let a = n.getFullYear() - b.getFullYear(); if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--; return a; };
 export const hhmm = (ms: number) => new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" }).format(new Date(ms));

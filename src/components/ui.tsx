@@ -17,11 +17,11 @@ export function Avatar({ id, nome, foto, size = 48, round }: { id: string; nome:
   return <div className={cls} style={{ ...st, background: colorOf(id || "x") }}>{initials(nome || "?")}</div>;
 }
 
-export function WaBtn({ tel, msg }: { tel?: string | null; msg?: string }) {
+export function WaBtn({ tel, msg, texto = "WhatsApp" }: { tel?: string | null; msg?: string; texto?: string }) {
   if (digits(tel).length < 10) return null;
   return (
     <a className="btn sm wa" href={waUrl(tel!, msg)} target="_blank" rel="noopener" aria-label="Mandar mensagem no WhatsApp">
-      <Ico svg={WALOGO} />WhatsApp
+      <Ico svg={WALOGO} />{texto}
     </a>
   );
 }

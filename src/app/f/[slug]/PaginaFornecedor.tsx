@@ -1,4 +1,5 @@
 "use client";
+import { supa } from "@/lib/supabase/client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -24,6 +25,8 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
   const [openSvc, setOpenSvc] = useState<Set<string>>(new Set());
   const [portCat, setPortCat] = useState<string | null>(null);
   const [jaCliente, setJaCliente] = useState(false);
+  /** marcou "Sou cliente" nesta página */
+  const [souCli, setSouCli] = useState(false); const [envCli, setEnvCli] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -43,8 +46,12 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
 
   useEffect(() => {
     if (!p || !app.uid) return;
-    import("@/lib/supabase/client").then(({ supa }) => supa().from("reservas").select("id", { count: "exact", head: true }).eq("fornecedor_id", p.id).eq("cliente_id", app.uid!).in("status", ["ativa", "pendente"]))
-      .then(({ count }) => setJaCliente(!!count));
+    (async () => {
+      const { count } = await supa().from("reservas").select("id", { count: "exact", head: true }).eq("fornecedor_id", p.id).eq("cliente_id", app.uid!);
+      setJaCliente(!!count);
+      const { data: v } = await supa().from("vinculos").select("fornecedor_id").eq("fornecedor_id", p.id).eq("cliente_id", app.uid!).maybeSingle();
+      setSouCli(!!v);
+    })();
   }, [p, app.uid]);
 
   if (p === undefined) return <Carregando />;
@@ -58,6 +65,17 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
   const logado = !!app.uid;
   const pedirConta = () => app.aviso("Crie uma conta para continuar", "Para falar com o profissional e ver o endereço, crie sua conta grátis ou entre.", { icone: false, acao: { texto: "Criar conta / Entrar", href: "/entrar?volta=" + encodeURIComponent(`/f/${p.slug}`) } });
   const semServ = !p.servicos.length;
+  async function marcarCliente() {
+    if (!logado) { app.aviso("Crie uma conta para continuar", "Para marcar que é cliente deste profissional, crie sua conta grátis ou entre.", { icone: false, acao: { texto: "Criar conta / Entrar", href: "/entrar?volta=" + encodeURIComponent(`/f/${p!.slug}`) } }); return; }
+    setEnvCli(true);
+    const { error } = souCli
+      ? await supa().from("vinculos").delete().eq("fornecedor_id", p!.id).eq("cliente_id", app.uid!)
+      : await supa().from("vinculos").insert({ fornecedor_id: p!.id, cliente_id: app.uid! });
+    setEnvCli(false);
+    if (error) { app.toast(msgErro(error)); return; }
+    setSouCli(!souCli);
+    app.toast(souCli ? "Pronto, você saiu da lista de clientes." : `Pronto! Você aparece na lista de clientes de ${p!.nome}, e ${p!.nome} aparece em Meus profissionais.`);
+  }
   const svc = p.servicos.find((s) => s.id === svcId) || p.servicos[0];
   const free = svc && data ? slots(p, data, svc.duracao, oc) : [];
   const port = p.portfolio;
@@ -91,7 +109,8 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
             <div className="pavatar"><Avatar id={p.id} nome={p.nome} foto={p.foto} size={96} /></div>
             <div><h1 style={{ fontSize: "1.8rem" }}>{p.nome}</h1>
               <div className="row" style={{ gap: 6, marginTop: 6 }}>{p.categorias.map((c) => <span key={c} className="chip cat">{c}</span>)}
-                {jaCliente && !dono && <span className="chip ok">Você já é cliente</span>}{dono && <span className="chip">Esta é a sua página</span>}</div></div>
+                {jaCliente && !dono && <span className="chip ok">Você já é cliente</span>}
+                {!jaCliente && !dono && <button className={"btn sm" + (souCli ? " souok" : "")} disabled={envCli} aria-pressed={souCli} onClick={marcarCliente}>{souCli ? "✓ Sou cliente" : "Sou cliente"}</button>}{dono && <span className="chip">Esta é a sua página</span>}</div></div>
             <p>{p.descricao}</p>
             <div className="stack" style={{ gap: 4, fontSize: ".92rem" }}>
               {logado

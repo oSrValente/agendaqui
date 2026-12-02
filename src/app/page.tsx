@@ -21,6 +21,11 @@ export default function Busca() {
   // por padrão a busca começa na cidade e no estado de quem está usando
   const [padrao, setPadrao] = useState(false);
   useEffect(() => {
+    const u = new URL(window.location.href);
+    if (u.searchParams.get("conta") === "excluida") { app.toast("Sua conta foi excluída."); window.history.replaceState(null, "", "/"); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
     if (padrao || app.carregando) return;
     setPadrao(true);
     if (app.perfil?.uf) { setUf(app.perfil.uf); setCidade(app.perfil.cidade || ""); }
@@ -43,7 +48,7 @@ export default function Busca() {
   const cards = useMemo(() => {
     if (!lista) return null;
     const qq = q.trim().toLowerCase();
-    const out: React.ReactNode[] = [];
+    const com: React.ReactNode[] = [], sem: React.ReactNode[] = [];
     for (const p of lista.filter((p) => !qq || p.nome.toLowerCase().includes(qq) || p.categorias.some((c) => c.toLowerCase().includes(qq)) || p.servicos.some((s) => s.nome.toLowerCase().includes(qq)))) {
       const head = (
         <><div className="pcover" style={coverStyle(p)} /><div className="head"><Avatar id={p.id} nome={p.nome} foto={p.foto} />
@@ -51,22 +56,24 @@ export default function Busca() {
             <div className="row" style={{ gap: 6, marginTop: 4 }}>{p.categorias.slice(0, 2).map((c) => <span key={c} className="chip cat">{c}</span>)}{p.categorias.length > 2 && <span className="chip">+{p.categorias.length - 2}</span>}<span className="muted" style={{ fontSize: ".85rem" }}>{p.cidade} · {p.uf}</span></div></div></div></>
       );
       const svc = (qq && p.servicos.find((s) => s.nome.toLowerCase().includes(qq))) || servicoMaisCurto(p);
+      // dia de hoje sem horário (o padrão) não esconde ninguém; só filtra quando a pessoa escolhe dia ou horário
+      const filtra = (data && data !== today()) || !!periodo;
       if (!svc) {
-        if (data || periodo) continue;
-        out.push(<article key={p.id} className="card pcard">{head}<p className="muted" style={{ fontSize: ".9rem" }}>Ainda não cadastrou serviços para agendamento.</p><div className="foot"><span /><Link className="btn sm" href={`/f/${p.slug}`}>Ver perfil</Link></div></article>);
+        if (filtra) continue;
+        sem.push(<article key={p.id} className="card pcard">{head}<p className="muted" style={{ fontSize: ".9rem" }}>Ainda não cadastrou serviços para agendamento.</p><div className="foot"><span /><Link className="btn sm" href={`/f/${p.slug}`}>Ver perfil</Link></div></article>);
         continue;
       }
       let date: string | null, times: string[];
       if (data) { date = data; times = slots(p, data, svc.duracao, oc).filter((t) => inPeriod(t, periodo)); }
       else { const n = nextFree(p, svc.duracao, oc, periodo); date = n && n.date; times = n ? n.times : []; }
-      if ((data || periodo) && !times.length) continue;
+      if (filtra && !times.length) continue;
       // o próprio negócio, usando como cliente: só mostra, sem agendar
       const meu = !!app.uid && app.uid === p.dono_id && app.modoCliente;
       const comPreco = p.servicos.filter((s) => !s.a_combinar); const from = comPreco.length ? Math.min(...comPreco.map((s) => s.preco)) : null;
-      out.push(
+      (times.length ? com : sem).push(
         <article key={p.id} className="card pcard">{head}
           <p className="muted" style={{ fontSize: ".9rem" }}>{p.descricao}</p>
-          <div><div className="label" style={{ marginBottom: 6 }}>{times.length ? `Livre ${date === today() ? "hoje" : fmtDate(date!)} · ${svc.nome}` : "Sem horários livres no momento"}</div>
+          <div><div className="label" style={{ marginBottom: 6 }}>{times.length ? `Livre ${date === today() ? "hoje" : fmtDate(date!)} · ${svc.nome}` : data ? `Sem horários livres ${data === today() ? "hoje" : "neste dia"}` : "Sem horários livres no momento"}</div>
             {meu ? <p className="muted" style={{ fontSize: ".85rem" }}>Este é o seu negócio. Para agendar clientes, use como profissional.</p>
             : <div className="slots">{times.slice(0, 6).map((t) => <button key={t} className="slot" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: svc.id, data: date!, hora: t })}>{t}</button>)}
               {times.length > 6 && <Link className="slot" style={{ textDecoration: "none" }} href={`/f/${p.slug}`}>+{times.length - 6}</Link>}</div>}</div>
@@ -76,7 +83,7 @@ export default function Busca() {
         </article>
       );
     }
-    return out;
+    return [...com, ...sem];
   }, [lista, oc, q, data, periodo, app]);
 
   const anyFilter = q || uf || cidade || cat || data !== today() || periodo;

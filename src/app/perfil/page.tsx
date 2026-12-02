@@ -97,6 +97,7 @@ function CartaoDados() {
         <label className="field"><span>Cidade</span><select value={f.cidade} onChange={set("cidade")}><option value="">Escolha a cidade</option>{(cidades?.[f.uf] || []).map((x) => <option key={x}>{x}</option>)}</select></label>
       </div>
       <div className="row"><button className="btn primary" onClick={salvar} disabled={env}>{env ? "Salvando…" : "Salvar"}</button><button className="btn" onClick={() => setEd(false)}>Cancelar</button></div>
+      <ExcluirConta />
     </div>
   );
   const a = idade(pv?.nascimento);
@@ -127,6 +128,29 @@ function Senha() {
     <div className="card stack"><h3>Trocar senha</h3>
       <div className="row" style={{ flexWrap: "nowrap" }}><input type="password" autoComplete="new-password" placeholder="Nova senha (mínimo 6)" value={s} onChange={(e) => setS(e.target.value)} />
         <button className="btn" onClick={salvar} disabled={env}>Salvar</button></div>
+    </div>
+  );
+}
+
+/** apagar a conta de vez (fica no fim de "Editar meu perfil") */
+function ExcluirConta() {
+  const app = useApp();
+  const [aberto, setAberto] = useState(false); const [txt, setTxt] = useState(""); const [env, setEnv] = useState(false);
+  async function excluir() {
+    setEnv(true);
+    try {
+      await rpc("excluir_conta", {});
+      try { await supa().auth.signOut(); } catch { /* a conta já não existe */ }
+      window.location.href = "/?conta=excluida";
+    } catch (e) { app.toast(msgErro(e)); setEnv(false); }
+  }
+  if (!aberto) return <div className="row" style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}><button className="btn sm danger" onClick={() => setAberto(true)}>Excluir minha conta</button></div>;
+  return (
+    <div className="stack" style={{ borderTop: "1px solid var(--line)", paddingTop: 12, gap: 8 }}>
+      <b style={{ color: "var(--bad)" }}>Excluir conta</b>
+      <p style={{ fontSize: ".88rem" }}>Isso apaga sua conta e seus dados de vez, e não dá para desfazer. Seus próximos agendamentos serão cancelados.{app.fornecedor ? " Sua página de profissional, seus serviços, fotos e a agenda do negócio também serão apagados." : ""}</p>
+      <label className="field"><span>Para confirmar, digite EXCLUIR</span><input value={txt} onChange={(e) => setTxt(e.target.value)} autoComplete="off" /></label>
+      <div className="row"><button className="btn danger solid" disabled={env || txt.trim().toUpperCase() !== "EXCLUIR"} onClick={excluir}>{env ? "Excluindo…" : "Excluir minha conta"}</button><button className="btn" onClick={() => { setAberto(false); setTxt(""); }}>Cancelar</button></div>
     </div>
   );
 }

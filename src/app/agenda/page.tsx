@@ -6,6 +6,7 @@ import { Protegido } from "@/components/Protegido";
 import { Ticket } from "@/components/Ticket";
 import { Avatar, Carregando, Semana, type EstadoSemana } from "@/components/ui";
 import { fornecedoresPorIds, reservasDoCliente } from "@/lib/dados";
+import { supa } from "@/lib/supabase/client";
 import { fmtDate, today } from "@/lib/datas";
 import { msgErro } from "@/lib/formato";
 import { isPast, statusReal, vivo } from "@/lib/regras";
@@ -17,14 +18,18 @@ function AgendaCliente() {
   const app = useApp(); const c = app.perfil!;
   const [rs, setRs] = useState<Reserva[] | null>(null);
   const [fs, setFs] = useState<Record<string, Fornecedor>>({});
+  /** profissionais em que a pessoa marcou "Sou cliente" */
+  const [vinc, setVinc] = useState<string[]>([]);
   const [w, setW] = useState<EstadoSemana>({ anchor: today(), exp: false, sel: null });
 
   useEffect(() => {
     (async () => {
       try {
         const r = await reservasDoCliente(c.id);
-        const f = await fornecedoresPorIds([...new Set(r.map((x) => x.fornecedor_id))]);
-        setFs(Object.fromEntries(f.map((x) => [x.id, x]))); setRs(r);
+        const { data: v } = await supa().from("vinculos").select("fornecedor_id").eq("cliente_id", c.id);
+        const vs = (v || []).map((x: { fornecedor_id: string }) => x.fornecedor_id);
+        const f = await fornecedoresPorIds([...new Set([...r.map((x) => x.fornecedor_id), ...vs])]);
+        setFs(Object.fromEntries(f.map((x) => [x.id, x]))); setVinc(vs); setRs(r);
       } catch (e) { app.toast(msgErro(e)); setRs([]); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -35,7 +40,8 @@ function AgendaCliente() {
   void app.tick;
   const next = rs.filter((b) => vivo(b) && !isPast(b));
   const hist = rs.filter((b) => !vivo(b) || isPast(b)).reverse();
-  const pids = [...new Set(rs.filter((b) => vivo(b) || isPast(b)).map((b) => b.fornecedor_id))];
+  // todos com quem já agendou (mesmo cancelado) e os que marcou "Sou cliente"
+  const pids = [...new Set([...rs.map((b) => b.fornecedor_id), ...vinc])].filter((id) => id !== app.fornecedor?.id);
   const asProv = !!app.fornecedor;
   const tk = (b: Reserva) => <Ticket key={b.id} b={b} ctx="cliente" f={fs[b.fornecedor_id]} />;
 

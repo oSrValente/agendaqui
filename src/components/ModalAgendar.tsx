@@ -64,7 +64,8 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
         if (!d) { const n = nextFree(forn, svc.duracao, o); d = n ? n.date : today(); }
         if (own && !opts.reservaId) {
           const rs = await reservasDoFornecedor(forn.id);
-          const mapa = await perfisPorIds(rs.map((r) => r.cliente_id || ""));
+          const { data: v } = await supa().from("vinculos").select("cliente_id").eq("fornecedor_id", forn.id);
+          const mapa = await perfisPorIds([...rs.map((r) => r.cliente_id || ""), ...(v || []).map((x: { cliente_id: string }) => x.cliente_id)]);
           const lista = Object.values(mapa).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
           setClientes(lista);
           if (!opts.clienteId && lista[0]) setClienteId(lista[0].id);

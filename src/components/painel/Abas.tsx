@@ -16,16 +16,22 @@ import { supa } from "@/lib/supabase/client";
 import type { Fornecedor, Horarios, PagModo, Perfil, Reserva, Servico } from "@/lib/tipos";
 
 /** abas de gestão que aparecem na página do profissional (quando é a página dele) */
-export const ABAS_GESTAO: [string, string][] = [["clientes", "Clientes"], ["servicos", "Serviços e preços"], ["agenda", "Dias e horários"], ["pagamento", "Regras e pagamento"], ["fotos", "Fotos e portfólio"], ["perfil", "Perfil e Google"]];
+export const ABAS_GESTAO: [string, string][] = [["clientes", "Clientes"], ["servicos", "Serviços e preços"], ["agenda", "Dias e horários"], ["pagamento", "Regras e pagamento"], ["fotos", "Portfólio"], ["perfil", "Perfil e Google"]];
 
 /** carrega as reservas (usadas por Clientes e Dias e horários) e mostra a aba pedida */
 export function AbaGestao({ p, aba, novo }: { p: Fornecedor; aba: string; novo: boolean }) {
   const app = useApp();
   const [rs, setRs] = useState<Reserva[] | null>(null);
   const [clis, setClis] = useState<Record<string, Perfil>>({});
+  const [vinc, setVinc] = useState<string[]>([]);
   useEffect(() => {
     (async () => {
-      try { const r = await reservasDoFornecedor(p.id); setClis(await perfisPorIds(r.map((x) => x.cliente_id || ""))); setRs(r); }
+      try {
+        const r = await reservasDoFornecedor(p.id);
+        const { data: v } = await supa().from("vinculos").select("cliente_id").eq("fornecedor_id", p.id);
+        const vs = (v || []).map((x: { cliente_id: string }) => x.cliente_id);
+        setClis(await perfisPorIds([...r.map((x) => x.cliente_id || ""), ...vs])); setVinc(vs); setRs(r);
+      }
       catch (e) { app.toast(msgErro(e)); setRs([]); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -36,13 +42,15 @@ export function AbaGestao({ p, aba, novo }: { p: Fornecedor; aba: string; novo: 
   if (!rs) return <Carregando />;
   if (aba === "perfil") return <AbaPerfil p={p} rs={rs} />;
   if (aba === "agenda") return <AbaHorarios p={p} rs={rs} />;
-  return <AbaClientes p={p} rs={rs} clis={clis} />;
+  return <AbaClientes p={p} rs={rs} clis={clis} vinc={vinc} />;
 }
 
 type LinhaCli = { key: string; c?: Perfil; nome: string; tel: string; feitos: number; gasto: number; ultimo: string | null; proximo: Reserva | null };
-function AbaClientes({ p, rs, clis }: { p: Fornecedor; rs: Reserva[]; clis: Record<string, Perfil> }) {
+function AbaClientes({ p, rs, clis, vinc }: { p: Fornecedor; rs: Reserva[]; clis: Record<string, Perfil>; vinc: string[] }) {
   const app = useApp(); const [q, setQ] = useState("");
   const map: Record<string, LinhaCli> = {};
+  // quem marcou "Sou cliente" aparece mesmo sem agendamento
+  vinc.forEach((id) => { const c = clis[id]; if (c) map["c:" + id] = { key: "c:" + id, c, nome: c.nome, tel: c.telefone, feitos: 0, gasto: 0, ultimo: null, proximo: null }; });
   rs.forEach((b) => {
     const c = b.cliente_id ? clis[b.cliente_id] : undefined;
     const key = b.cliente_id ? "c:" + b.cliente_id : "a:" + (digits(b.avulso_tel) || String(b.avulso_nome).toLowerCase());
@@ -291,21 +299,13 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
 }
 
 function AbaFotos({ p }: { p: Fornecedor }) {
-  const app = useApp(); const [recorte, recortar] = useRecorte();
+  const app = useApp();
   const cats = p.port_cats; const port = p.portfolio;
   const [upCat, setUpCat] = useState(cats[0] || "");
   const [nova, setNova] = useState(""); const [env, setEnv] = useState(false);
   const uid = app.uid!;
   const erroImg = (e: unknown) => app.toast(e instanceof Error && e.message === "imagem" ? "Não consegui abrir essa imagem. Tente um arquivo JPG ou PNG." : msgErro(e));
 
-  async function trocar(campo: "foto" | "capa", fl: FileList | null) {
-    const bruto = fl?.[0]; if (!bruto) return;
-    const file = await recortar(bruto, campo === "foto" ? { aspecto: 1, largura: 400 } : { aspecto: 3, largura: 1400, titulo: "Ajustar capa" }); if (!file) return;
-    setEnv(true);
-    try { const url = await subirFoto(file, campo === "foto" ? 400 : 1400, uid); const antiga = p[campo]; if (await salvarForn(app, p.id, { [campo]: url }, "Foto atualizada.") && antiga) apagarFoto(antiga); }
-    catch (e) { erroImg(e); } finally { setEnv(false); }
-  }
-  async function remover(campo: "foto" | "capa") { const antiga = p[campo]; if (await salvarForn(app, p.id, { [campo]: "" }, "Foto removida.") && antiga) apagarFoto(antiga); }
   async function adicionar(fl: FileList | null) {
     const files = [...(fl || [])].filter((f) => /^image\//.test(f.type)); if (!files.length) return;
     const livre = MAXPORT - port.length; setEnv(true);
@@ -337,12 +337,8 @@ function AbaFotos({ p }: { p: Fornecedor }) {
   }
   const catSel = (val: string, on: (v: string) => void, label?: string) => <select value={val} onChange={(e) => on(e.target.value)} aria-label={label}><option value="">Sem categoria</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>;
 
-  return <>{recorte}
-    <div className="card stack" style={{ maxWidth: 560 }}><h3>Capa</h3><div className="cover" style={{ ...coverStyle(p), height: 120, margin: 0 }} />
-        <div className="row"><label className={"btn" + (env ? " disabled" : "")}>Trocar capa<input type="file" accept="image/*" hidden onChange={(e) => { trocar("capa", e.target.files); e.target.value = ""; }} /></label>
-          {p.capa && <button className="btn sm danger" onClick={() => remover("capa")}>Remover</button>}</div>
-        <p className="muted" style={{ fontSize: ".82rem" }}>Uma imagem larga do seu espaço funciona melhor.</p></div>
-    <div className="card stack" style={{ marginTop: 16 }}><h3>Portfólio <span className="muted" style={{ fontWeight: 400 }}>({port.length} de {MAXPORT} fotos)</span></h3>
+  return <>
+    <div className="card stack"><h3>Portfólio <span className="muted" style={{ fontWeight: 400 }}>({port.length} de {MAXPORT} fotos)</span></h3>
       <div className="stack" style={{ gap: 8 }}><span className="label">Categorias</span>
         <div className="row" style={{ gap: 6 }}>{cats.length ? cats.map((c) => <span key={c} className="chip cat">{c} · {port.filter((x) => x.categoria === c).length}<button className="chipx" onClick={() => tirarCat(c)} aria-label={`Remover categoria ${c}`}>✕</button></span>)
           : <span className="muted" style={{ fontSize: ".88rem" }}>Nenhuma categoria ainda. Crie categorias como &quot;Cortes&quot;, &quot;Antes e depois&quot; ou &quot;Eventos&quot;.</span>}</div>
@@ -400,6 +396,23 @@ function FotoPerfil({ p }: { p: Fornecedor }) {
     <p className="muted" style={{ fontSize: ".82rem" }}>Use uma foto sua ou o logotipo do negócio. Ela também aparece no seu perfil de cliente.</p></div>;
 }
 
+/** foto de capa do negócio (fica na aba Perfil) */
+function FotoCapa({ p }: { p: Fornecedor }) {
+  const app = useApp(); const [env, setEnv] = useState(false); const [recorte, recortar] = useRecorte();
+  async function trocar(fl: FileList | null) {
+    const bruto = fl?.[0]; if (!bruto) return;
+    const file = await recortar(bruto, { aspecto: 3, largura: 1400, titulo: "Ajustar capa" }); if (!file) return;
+    setEnv(true);
+    try { const url = await subirFoto(file, 1400, app.uid!); const antiga = p.capa; if (await salvarForn(app, p.id, { capa: url }, "Capa atualizada.") && antiga) apagarFoto(antiga); }
+    catch (e) { app.toast(e instanceof Error && e.message === "imagem" ? "Não consegui abrir essa imagem. Tente um arquivo JPG ou PNG." : msgErro(e)); } finally { setEnv(false); }
+  }
+  async function remover() { const antiga = p.capa; if (await salvarForn(app, p.id, { capa: "" }, "Capa removida.") && antiga) apagarFoto(antiga); }
+  return <div className="card stack">{recorte}<h3>Foto de capa</h3><div className="cover" style={{ ...coverStyle(p), height: 110, margin: 0 }} />
+    <div className="row"><label className={"btn" + (env ? " disabled" : "")}>{env ? "Enviando…" : p.capa ? "Trocar capa" : "Adicionar capa"}<input type="file" accept="image/*" hidden onChange={(e) => { trocar(e.target.files); e.target.value = ""; }} /></label>
+      {p.capa && <button className="btn sm danger" onClick={remover}>Remover</button>}</div>
+    <p className="muted" style={{ fontSize: ".82rem" }}>Aparece no topo da sua página e na busca. Uma imagem larga do seu espaço funciona melhor.</p></div>;
+}
+
 function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
   const app = useApp(); const cidades = useCidades();
   const [d, setD] = useState<null | { nome: string; cats: string[]; tel: string; uf: string; cidade: string; end: string; maps: string; desc: string }>(null);
@@ -452,5 +465,5 @@ function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
         <dt>Descrição</dt><dd style={{ fontWeight: 400 }}>{p.descricao}</dd></dl>
     </div>
   );
-  return <div className="split" style={{ alignItems: "start" }}><div className="stack">{main}<FotoPerfil p={p} /></div><div className="stack"><Valores rs={rs} /><GoogleEmpresaCard /><GoogleAgendaCard /><TemaCard tema={app.tema} setTema={app.setTema} /></div></div>;
+  return <div className="split" style={{ alignItems: "start" }}><div className="stack">{main}<FotoPerfil p={p} /><FotoCapa p={p} /></div><div className="stack"><Valores rs={rs} /><GoogleEmpresaCard /><GoogleAgendaCard /><TemaCard tema={app.tema} setTema={app.setTema} /></div></div>;
 }

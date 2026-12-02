@@ -407,3 +407,4 @@ footer a { color: inherit; }
 .rframe.redondo::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.45);pointer-events:none}
 .modal.recorte input[type=range]{width:100%;padding:0}
 @media (max-width:420px){ .sohd{display:none} }
+.btn.souok{background:var(--ok-soft);color:var(--ok);border-color:transparent;font-weight:600}

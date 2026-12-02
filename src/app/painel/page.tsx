@@ -247,13 +247,16 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
   const app = useApp();
   const [d, setD] = useState<{ modo: PagModo; pct: number; pix: string } | null>(null);
   const [rem, setRem] = useState<{ permite: boolean; horas: number } | null>(null);
+  const [erroPag, setErroPag] = useState("");
+  const editarPag = (v: typeof d) => { setErroPag(""); setD(v); };
   async function salvarPag() {
     if (!d) return;
-    if (d.modo === "parcial" && !(d.pct >= 5 && d.pct <= 95)) { app.toast("O sinal precisa ficar entre 5% e 95%."); return; }
-    if (d.modo !== "nenhum" && !d.pix.trim()) { app.toast("Informe a chave Pix para receber."); return; }
+    if (d.modo === "parcial" && !(d.pct >= 5 && d.pct <= 95)) { setErroPag("O sinal precisa ficar entre 5% e 95%."); return; }
+    if (d.modo !== "nenhum" && !d.pix.trim()) { setErroPag("Informe a chave Pix para receber os pagamentos."); return; }
+    setErroPag("");
     if (await salvarForn(app, p.id, { pag_modo: d.modo, pag_percentual: d.modo === "integral" ? 100 : d.modo === "parcial" ? d.pct : p.pag_percentual, pix: d.pix.trim() }, "Regra de pagamento salva.")) setD(null);
   }
-  const o = (v: PagModo, t: string, sub: string) => <label className={d!.modo === v ? "on" : ""}><input type="radio" name="pg-modo" checked={d!.modo === v} onChange={() => setD({ ...d!, modo: v })} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{sub}</span></span></label>;
+  const o = (v: PagModo, t: string, sub: string) => <label className={d!.modo === v ? "on" : ""}><input type="radio" name="pg-modo" checked={d!.modo === v} onChange={() => editarPag({ ...d!, modo: v })} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{sub}</span></span></label>;
   const hs = [1, 2, 3, 6, 12, 24, 48, 72];
   return <>
     {d ? (
@@ -261,9 +264,10 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
         <div className="opts">{o("nenhum", "Confirmar na hora", "A reserva é confirmada assim que o cliente agenda. O pagamento é feito no local.")}
           {o("parcial", "Confirmar após sinal (pagamento parcial)", "O horário fica reservado e só é confirmado depois que o cliente paga uma parte do valor.")}
           {o("integral", "Confirmar após pagamento integral", "O cliente paga o valor total para confirmar o horário.")}</div>
-        {d.modo === "parcial" && <label className="field" style={{ maxWidth: 220 }}><span>Percentual do sinal (%)</span><input type="number" min="5" max="95" step="5" value={d.pct} onChange={(e) => setD({ ...d, pct: Number(e.target.value) })} /></label>}
-        {d.modo !== "nenhum" && <label className="field"><span>Chave Pix para receber</span><input value={d.pix} onChange={(e) => setD({ ...d, pix: e.target.value })} placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" /></label>}
-        <div className="row"><button className="btn primary" onClick={salvarPag}>Salvar</button><button className="btn" onClick={() => setD(null)}>Cancelar</button></div>
+        {d.modo === "parcial" && <label className="field" style={{ maxWidth: 220 }}><span>Percentual do sinal (%)</span><input type="number" min="5" max="95" step="5" value={d.pct} onChange={(e) => editarPag({ ...d, pct: Number(e.target.value) })} /></label>}
+        {d.modo !== "nenhum" && <label className="field"><span>Chave Pix para receber</span><input value={d.pix} onChange={(e) => editarPag({ ...d, pix: e.target.value })} aria-invalid={!!erroPag && !d.pix.trim()} placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" /></label>}
+        {erroPag && <div className="errbox" role="alert">{erroPag}</div>}
+        <div className="row"><button className="btn primary" onClick={salvarPag}>Salvar</button><button className="btn" onClick={() => editarPag(null)}>Cancelar</button></div>
       </div>
     ) : (
       <div className="card stack" style={{ maxWidth: 680 }}><div className="secthead"><h3>Confirmação e pagamento</h3><button className="btn sm" onClick={() => setD({ modo: p.pag_modo, pct: p.pag_percentual === 100 ? 30 : p.pag_percentual, pix: p.pix })}>Editar</button></div><Lock />

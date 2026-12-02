@@ -18,6 +18,11 @@ export const buscaGoogle = (nome?: string, end?: string, cidade?: string, uf?: s
 /** traduz mensagens de erro do banco/login para algo legível */
 export function msgErro(e: unknown): string {
   const m = (e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e || "")).trim();
+  if (/email.*(invalid|not valid|format)|invalid.*email|validate email/i.test(m)) return "Este e-mail não é aceito. Confira se digitou certo ou use outro e-mail.";
+  if (/signups? not allowed|signup.*disabled/i.test(m)) return "Novos cadastros estão desligados no momento.";
+  if (/same.*password|different from the old/i.test(m)) return "A nova senha precisa ser diferente da atual.";
+  if (/weak password|password.*(short|weak)/i.test(m)) return "A senha precisa ter pelo menos 6 caracteres.";
+  if (/Email link is invalid|expired/i.test(m)) return "O link expirou ou já foi usado. Peça um novo.";
   if (/Invalid login credentials/i.test(m)) return "E-mail ou senha incorretos.";
   if (/Email not confirmed/i.test(m)) return "Confirme seu e-mail pelo link que enviamos antes de entrar.";
   if (/User already registered/i.test(m)) return "Este e-mail já está ligado a outra conta. Use a aba Entrar.";

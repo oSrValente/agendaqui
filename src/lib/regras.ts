@@ -21,6 +21,7 @@ export function slots(p: Fornecedor, date: string, dur: number, ocupados: Ocupad
   const st = toMin(h.inicio), en = toMin(h.fim);
   const pi = h.pausaIni && h.pausaFim ? toMin(h.pausaIni) : null, pf = pi !== null ? toMin(h.pausaFim) : null;
   const busy = ocupados.filter((b) => b.fornecedor_id === p.id && b.data === date && b.reserva_id !== ignoreId).map((b) => [toMin(b.hora), toMin(b.hora) + b.duracao]);
+  (p.bloqueios_h || []).filter((b) => b.data === date).forEach((b) => busy.push([toMin(b.de), toMin(b.ate)]));
   const limit = date === today() ? nowMin() : -1;
   const out: string[] = [];
   const passo = p.intervalo || 30;

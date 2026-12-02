@@ -9,7 +9,7 @@ export type Foto = { id: string; fornecedor_id: string; url: string; categoria: 
 export type Fornecedor = {
   id: string; dono_id: string; slug: string; nome: string; categoria: string; uf: string; cidade: string;
   endereco: string; descricao: string; telefone: string; foto: string; capa: string; maps_link: string;
-  geo_lat: number | null; geo_lng: number | null; horarios: Horarios; bloqueios: string[];
+  geo_lat: number | null; geo_lng: number | null; horarios: Horarios; bloqueios: string[]; bloqueios_h: BloqueioH[];
   pag_modo: PagModo; pag_percentual: number; pix: string; rem_permite: boolean; rem_horas: number; port_cats: string[];
   categorias: string[]; intervalo: number; dur_min: number;
   servicos: Servico[]; portfolio: Foto[];
@@ -30,3 +30,6 @@ export type Reserva = {
   gcal_cliente: boolean; gcal_fornecedor: boolean;
 };
 export type Ocupado = { reserva_id: string; fornecedor_id: string; data: string; hora: string; duracao: number };
+
+/** horário bloqueado num dia (ex.: 10/12 das 14:00 às 16:00) */
+export type BloqueioH = { data: string; de: string; ate: string };

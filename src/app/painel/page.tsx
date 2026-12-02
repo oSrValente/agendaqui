@@ -20,6 +20,11 @@ function Painel() {
   const [rs, setRs] = useState<Reserva[] | null>(null);
   const [clis, setClis] = useState<Record<string, Perfil>>({});
   const [w, setW] = useState<EstadoSemana>({ anchor: today(), exp: false, sel: null });
+  // clicar em "Agenda" de novo volta ao início: tira o dia selecionado e volta para esta semana
+  useEffect(() => {
+    const voltar = () => { setW((x) => ({ ...x, anchor: today(), sel: null })); window.scrollTo({ top: 0, behavior: "smooth" }); };
+    window.addEventListener("agenda:inicio", voltar); return () => window.removeEventListener("agenda:inicio", voltar);
+  }, []);
 
   useEffect(() => { if (!app.modoCliente) return; app.setModo("fornecedor"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // links antigos (/painel?aba=...) agora abrem na página do profissional

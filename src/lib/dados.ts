@@ -4,13 +4,14 @@ import type { Fornecedor, Ocupado, Perfil, Reserva } from "./tipos";
 
 const SEL_FORN = "*, servicos(*), portfolio(*)";
 /** quem não entrou na conta não pode ler telefone, endereço, mapa e Pix (o banco recusa) */
-const SEL_PUBLICO = "id, dono_id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, bloqueios, pag_modo, pag_percentual, rem_permite, rem_horas, port_cats, intervalo, dur_min, servicos(*), portfolio(*)";
+const SEL_PUBLICO = "id, dono_id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, bloqueios, bloqueios_h, pag_modo, pag_percentual, rem_permite, rem_horas, port_cats, intervalo, dur_min, servicos(*), portfolio(*)";
 async function sel() { const { data } = await supa().auth.getSession(); return data.session ? SEL_FORN : SEL_PUBLICO; }
 
 function arrumar(f: Fornecedor): Fornecedor {
   f.servicos = (f.servicos || []).map((s) => ({ ...s, preco: Number(s.preco) })).sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
   f.portfolio = (f.portfolio || []).sort((a, b) => a.ordem - b.ordem);
   f.bloqueios = f.bloqueios || [];
+  f.bloqueios_h = f.bloqueios_h || [];
   f.port_cats = f.port_cats || [];
   f.categorias = f.categorias?.length ? f.categorias : [f.categoria];
   f.telefone = f.telefone || ""; f.endereco = f.endereco || ""; f.maps_link = f.maps_link || ""; f.pix = f.pix || "";

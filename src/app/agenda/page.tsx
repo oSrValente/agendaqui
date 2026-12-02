@@ -21,6 +21,11 @@ function AgendaCliente() {
   /** profissionais em que a pessoa marcou "Sou cliente" */
   const [vinc, setVinc] = useState<string[]>([]);
   const [w, setW] = useState<EstadoSemana>({ anchor: today(), exp: false, sel: null });
+  // clicar em "Agenda" de novo volta ao início: tira o dia selecionado e volta para esta semana
+  useEffect(() => {
+    const voltar = () => { setW((x) => ({ ...x, anchor: today(), sel: null })); window.scrollTo({ top: 0, behavior: "smooth" }); };
+    window.addEventListener("agenda:inicio", voltar); return () => window.removeEventListener("agenda:inicio", voltar);
+  }, []);
 
   useEffect(() => {
     (async () => {

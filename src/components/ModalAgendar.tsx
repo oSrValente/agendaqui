@@ -34,6 +34,8 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
   const [avNome, setAvNome] = useState(opts.avulso?.nome || "");
   const [avTel, setAvTel] = useState(opts.avulso?.telefone || "");
   const [enviando, setEnviando] = useState(false);
+  /** como estava antes de remarcar (para a mensagem) */
+  const [antes, setAntes] = useState<{ data: string; hora: string; tel: string; nome: string } | null>(null);
   const editar = !!opts.reservaId;
 
   async function recarregarOcupados(id: string) {
@@ -54,6 +56,12 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
           const { data: r } = await supa().from("reservas").select("*").eq("id", opts.reservaId).maybeSingle();
           if (r) {
             if (r.servico_id && forn.servicos.find((s) => s.id === r.servico_id)) sid = r.servico_id; d = r.data; h = r.hora;
+            let tel = "", nome = "";
+            if (forn.dono_id === app.uid) {
+              const cli = r.cliente_id ? (await perfisPorIds([r.cliente_id]))[r.cliente_id] : undefined;
+              tel = cli?.telefone || r.avulso_tel || ""; nome = cli?.nome || r.avulso_nome || "";
+            }
+            setAntes({ data: r.data, hora: r.hora, tel, nome });
             const itens = (r.itens || []) as { id: string; qtd?: number }[];
             const ids = itens.map((x) => x.id).filter((x) => x !== sid && forn.servicos.some((s) => s.id === x));
             setExtras(ids);
@@ -110,7 +118,17 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
       if (editar) {
         await rpc("remarcar_reserva", { p_reserva: opts.reservaId, p_servico: svc.id, p_data: data, p_hora: horaOk, p_extras: lista.slice(1) });
         fechar(); await app.recarregar();
-        app.aviso("Reserva remarcada", `${nomes}, ${fmtDate(data)} às ${horaOk}.`);
+        // avisa a outra pessoa pelo WhatsApp, com a mensagem pronta
+        const de = antes ? `${fmtDate(antes.data)} às ${antes.hora}` : "";
+        if (own) {
+          const msg = `Olá${antes?.nome ? ", " + antes.nome.split(" ")[0] : ""}! Aqui é ${f.nome}. Precisei remarcar seu horário de ${nomes}${de ? ` de ${de}` : ""} para ${fmtDate(data)} às ${horaOk}. Qualquer dúvida, me chame por aqui.`;
+          app.aviso("Reserva remarcada", `${nomes}, ${fmtDate(data)} às ${horaOk}. Avise o cliente pelo WhatsApp.`,
+            antes && digits(antes.tel).length >= 10 ? { acao: { texto: "Avisar o cliente no WhatsApp", href: waUrl(antes.tel, msg), wa: true } } : undefined);
+        } else {
+          const msg = `Olá! Remarquei pelo ${MARCA.nome} meu horário de ${nomes}${de ? ` de ${de}` : ""} para ${fmtDate(data)} às ${horaOk}.`;
+          app.aviso("Reserva remarcada", `${nomes}, ${fmtDate(data)} às ${horaOk}. Avise ${f.nome} pelo WhatsApp.`,
+            digits(f.telefone).length >= 10 ? { acao: { texto: "Avisar o profissional no WhatsApp", href: waUrl(f.telefone, msg), wa: true } } : undefined);
+        }
         return;
       }
       const avulso = own && tipo === "avulso";

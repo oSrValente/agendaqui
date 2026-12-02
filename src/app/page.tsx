@@ -51,7 +51,7 @@ export default function Busca() {
     const com: React.ReactNode[] = [], sem: React.ReactNode[] = [];
     for (const p of lista.filter((p) => !qq || p.nome.toLowerCase().includes(qq) || p.categorias.some((c) => c.toLowerCase().includes(qq)) || p.servicos.some((s) => s.nome.toLowerCase().includes(qq)))) {
       const head = (
-        <><div className="pcover" style={coverStyle(p)} /><div className="head"><Avatar id={p.id} nome={p.nome} foto={p.foto} />
+        <><Link href={`/f/${p.slug}`} className="pcover" style={coverStyle(p)} aria-label={`Ver a página de ${p.nome}`} tabIndex={-1} /><div className="head"><Link href={`/f/${p.slug}`} className="avlink" tabIndex={-1} aria-hidden="true"><Avatar id={p.id} nome={p.nome} foto={p.foto} /></Link>
           <div className="meta"><h3><Link href={`/f/${p.slug}`}>{p.nome}</Link></h3>
             <div className="row" style={{ gap: 6, marginTop: 4 }}>{p.categorias.slice(0, 2).map((c) => <span key={c} className="chip cat">{c}</span>)}{p.categorias.length > 2 && <span className="chip">+{p.categorias.length - 2}</span>}<span className="muted" style={{ fontSize: ".85rem" }}>{p.cidade} · {p.uf}</span></div></div></div></>
       );
@@ -90,7 +90,7 @@ export default function Busca() {
   return (
     <>
       <section className="hero">
-        <div><div className="label">Agendamento online</div><h1 style={{ marginTop: 6 }}>Encontre um profissional e marque seu horário</h1></div>
+        <div><h1>Encontre um profissional e marque seu horário</h1><div className="label" style={{ marginTop: 2 }}>Agendamento online</div></div>
         <form className="search" onSubmit={(e) => e.preventDefault()}>
           <label className="field q"><span>Serviço ou profissional</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ex.: corte, fisioterapia, banho" /></label>
           <label className="field"><span>Estado</span><select value={uf} onChange={(e) => { setUf(e.target.value); setCidade(""); }}><option value="">Todos</option>{Object.keys(UFN).map((u) => <option key={u} value={u}>{u} · {UFN[u]}</option>)}</select></label>

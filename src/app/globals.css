@@ -408,3 +408,7 @@ footer a { color: inherit; }
 .modal.recorte input[type=range]{width:100%;padding:0}
 @media (max-width:420px){ .sohd{display:none} }
 .btn.souok{background:var(--ok-soft);color:var(--ok);border-color:transparent;font-weight:600}
+a.pcover{display:block;cursor:pointer}
+.pcard .head .avlink{display:inline-flex;flex:none;text-decoration:none}
+.blrow{gap:8px}
+.blrow input[type=date]{width:auto;flex:1 1 150px}

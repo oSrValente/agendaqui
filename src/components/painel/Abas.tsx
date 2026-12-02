@@ -160,8 +160,11 @@ function AbaHorarios({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
   const app = useApp();
   const [h, setH] = useState<Horarios | null>(null);
   const [bl, setBl] = useState("");
+  /** bloqueio: dia inteiro ou só um horário */
+  const [blTipo, setBlTipo] = useState<"dia" | "hora">("dia"); const [blDe, setBlDe] = useState("12:00"); const [blAte, setBlAte] = useState("13:00");
   const times: string[] = []; for (let m = 300; m <= 1410; m += 30) times.push(toHM(m));
   const blk = p.bloqueios.slice().sort().filter((d) => d >= today());
+  const blkH = (p.bloqueios_h || []).filter((b) => b.data >= today()).sort((a, b) => (a.data + a.de).localeCompare(b.data + b.de));
   const set = (d: number, k: string, v: string | boolean) => setH({ ...h!, [d]: { ...h![d], [k]: v } });
 
   async function salvar() {
@@ -184,6 +187,13 @@ function AbaHorarios({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
   }
   async function bloquear() {
     if (!bl) { app.toast("Escolha uma data."); return; }
+    if (blTipo === "hora") {
+      if (toMin(blAte) <= toMin(blDe)) { app.toast("O fim do bloqueio precisa ser depois do início."); return; }
+      const n = rs.filter((b) => b.data === bl && vivo(b) && toMin(b.hora) < toMin(blAte) && toMin(b.hora) + b.duracao > toMin(blDe)).length;
+      const novo = [...(p.bloqueios_h || []).filter((b) => b.data >= today()), { data: bl, de: blDe, ate: blAte }];
+      if (await salvarForn(app, p.id, { bloqueios_h: novo }, `${fmtDate(bl)}, das ${blDe} às ${blAte}, bloqueado.` + (n ? ` Atenção: ${n} ${n === 1 ? "reserva continua marcada" : "reservas continuam marcadas"} nesse horário, remarque ou cancele.` : ""))) setBl("");
+      return;
+    }
     const n = rs.filter((b) => b.data === bl && vivo(b)).length;
     if (await salvarForn(app, p.id, { bloqueios: [...new Set([...p.bloqueios, bl])] }, fmtDate(bl) + " bloqueado. Os horários livres desse dia foram retirados." + (n ? ` Atenção: ${n} ${n === 1 ? "reserva continua marcada" : "reservas continuam marcadas"}, remarque ou cancele.` : ""))) setBl("");
   }
@@ -210,13 +220,23 @@ function AbaHorarios({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
           <span className="muted" style={{ fontSize: ".85rem" }}>Os horários livres saem a cada {fmtDur(p.intervalo)}, descontando a pausa e as reservas já feitas.</span></div>
       </div>
     )}
-    <div className="card stack"><h3>Folgas e dias bloqueados</h3>
-      <p className="muted" style={{ fontSize: ".88rem" }}>Um dia bloqueado deixa de ter horários livres na busca, na sua página e no calendário de agendamento.</p>
-      <div className="row" style={{ flexWrap: "nowrap", maxWidth: 420 }}><input type="date" min={today()} value={bl} onChange={(e) => setBl(e.target.value)} /><button className="btn" onClick={bloquear}>Bloquear dia</button></div>
+    <div className="card stack"><h3>Bloquear horários</h3>
+      <p className="muted" style={{ fontSize: ".88rem" }}>Bloqueie um dia inteiro ou só alguns horários. O que estiver bloqueado deixa de aparecer como livre na busca, na sua página e no calendário de agendamento.</p>
+      <div className="seg" style={{ maxWidth: 420 }}>
+        <label className={blTipo === "dia" ? "on" : ""}><input type="radio" name="bl-tipo" checked={blTipo === "dia"} onChange={() => setBlTipo("dia")} />Dia inteiro</label>
+        <label className={blTipo === "hora" ? "on" : ""}><input type="radio" name="bl-tipo" checked={blTipo === "hora"} onChange={() => setBlTipo("hora")} />Só alguns horários</label>
+      </div>
+      <div className="row blrow" style={{ maxWidth: 520 }}><input type="date" aria-label="Dia" min={today()} value={bl} onChange={(e) => setBl(e.target.value)} />
+        {blTipo === "hora" && <><label className="row" style={{ gap: 6, flexWrap: "nowrap" }}>das<select aria-label="Das" value={blDe} onChange={(e) => setBlDe(e.target.value)}>{opt()}</select></label>
+          <label className="row" style={{ gap: 6, flexWrap: "nowrap" }}>às<select aria-label="Às" value={blAte} onChange={(e) => setBlAte(e.target.value)}>{opt()}</select></label></>}
+        <button className="btn" onClick={bloquear}>{blTipo === "dia" ? "Bloquear dia" : "Bloquear horário"}</button></div>
+      {blkH.length > 0 && <div className="stack" style={{ gap: 6, maxWidth: 420 }}>{blkH.map((b, i) => (
+        <div key={b.data + b.de + i} className="row" style={{ justifyContent: "space-between" }}><span>{fmtDate(b.data)}, {b.de} – {b.ate}</span>
+          <button className="btn sm" onClick={() => salvarForn(app, p.id, { bloqueios_h: (p.bloqueios_h || []).filter((x) => !(x.data === b.data && x.de === b.de && x.ate === b.ate)) }, "Horário liberado.")}>Liberar</button></div>))}</div>}
       {blk.length ? <div className="stack" style={{ gap: 6, maxWidth: 420 }}>{blk.map((d) => { const n = rs.filter((b) => b.data === d && vivo(b)).length; return (
         <div key={d} className="row" style={{ justifyContent: "space-between" }}><span>{fmtDate(d)}{n > 0 && <> <span className="chip warn">{n} {n === 1 ? "reserva" : "reservas"} neste dia</span></>}</span>
           <button className="btn sm" onClick={() => salvarForn(app, p.id, { bloqueios: p.bloqueios.filter((x) => x !== d) }, "Dia liberado.")}>Liberar</button></div>); })}</div>
-        : <p className="muted">Nenhum dia bloqueado. Use para feriados, férias ou compromissos.</p>}
+        : !blkH.length && <p className="muted">Nada bloqueado. Use para feriados, férias ou compromissos.</p>}
     </div>
   </div>;
 }

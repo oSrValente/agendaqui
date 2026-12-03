@@ -1,3 +1,4 @@
+import { RodapeFrase } from "@/components/RodapeFrase";
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
@@ -23,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Cabecalho />
           <main className="wrap">{children}</main>
           <footer><div className="wrap">
-            <span>{MARCA.nome} · {MARCA.descricao}</span>
+            <RodapeFrase />
             <span className="row" style={{ gap: 14 }}><a href="/privacidade">Privacidade</a><a href="/termos">Termos de uso</a></span>
           </div></footer>
         </AppProvider>

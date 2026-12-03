@@ -138,9 +138,28 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
   };
   const nomeU = (u: { s: { id: string; nome: string }; n: number }) => u.s.nome + (q(u.s.id) > 1 ? ` (${u.n + 1}º)` : "");
   const ex = own || combinar ? 0 : exigido(f, total.preco);
-  const outros = f.servicos.filter((s) => !escolhidos.some((x) => x.id === s.id));
+  const outros = escolhido ? f.servicos.filter((s) => !escolhidos.some((x) => x.id === s.id)) : f.servicos;
+  /** um só botão "Adicionar serviço": o primeiro vira o principal, os outros entram como extras */
+  const adicionar = (id: string) => { if (!escolhido) setServicoId(id); else setExtras([...extras, id]); setHora(null); setTempos({}); setAtivo(null); };
+  const tirar = (id: string, i: number) => {
+    if (i === 0) { const [prim, ...resto] = escolhidos.slice(1).map((x) => x.id); setServicoId(prim || ""); setExtras(resto); }
+    else setExtras(extras.filter((x) => x !== id));
+    setHora(null); setTempos({}); setAtivo(null);
+  };
   const t = today();
   const maxMonth = iso(new Date(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1 + 3, 1)).slice(0, 7);
+
+  /** profissional agendou: botão para avisar o cliente no WhatsApp com a mensagem pronta */
+  function avisoProf(titulo: string, oque: string) {
+    if (!f) return;
+    const cli = tipo === "cadastrado" ? clientes.find((c) => c.id === clienteId) : undefined;
+    const tel = cli?.telefone || (tipo === "avulso" ? avTel : "");
+    const nome = (cli?.nome || (tipo === "avulso" ? avNome : "")).trim().split(" ")[0];
+    const msg = `Olá${nome ? ", " + nome : ""}! Aqui é ${f.nome}. Seu horário está agendado: ${oque}. Qualquer dúvida, me chame por aqui.`;
+    app.aviso(titulo, `${oque}.`, digits(tel).length >= 10
+      ? { acao: { texto: "Avisar o cliente no WhatsApp", href: waUrl(tel, msg), wa: true } }
+      : { acao: { texto: "Abrir o WhatsApp", href: `https://wa.me/?text=${encodeURIComponent(msg)}`, wa: true } });
+  }
 
   async function confirmar() {
     if (multi) { await confirmarVarios(); return; }
@@ -179,6 +198,7 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
         app.aviso("Pedido enviado", `${nomes} em ${fmtDate(data)} às ${horaOk}. O horário fica reservado até ${f.nome} confirmar. Mande uma mensagem pelo WhatsApp para combinar ${total.a_combinar ? "o valor" : "o tempo"}.`,
           digits(f.telefone).length >= 10 ? { acao: { texto: "Mandar mensagem no WhatsApp", href: waUrl(f.telefone, msg), wa: true } } : undefined);
       } else if (r.status === "pendente") { abrirPagamento([num(r)], f); }
+      else if (own) { fechar(); avisoProf("Agendamento confirmado", `${nomes} em ${fmtDate(data)} às ${horaOk}`); }
       else { fechar(); app.aviso("Agendamento confirmado", `${nomes} em ${fmtDate(data)} às ${horaOk}.`); }
     } catch (e) {
       app.toast(msgErro(e));
@@ -217,6 +237,7 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
     const lista = feitos.map((r) => `${r.servico} em ${fmtDate(r.data)} às ${r.hora}`).join("; ");
     const pagar = feitos.filter((r) => r.status === "pendente" && !r.a_combinar && !r.dur_a_combinar);
     const pedidos = feitos.filter((r) => r.status === "pendente" && (r.a_combinar || r.dur_a_combinar));
+    if (own) { fechar(); avisoProf("Agendamentos confirmados", lista); return; }
     if (pagar.length) { abrirPagamento(pagar, f); return; }
     fechar();
     if (pedidos.length) {
@@ -262,24 +283,21 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
           </>
         )}
 
-        <div className="field"><span>Serviço</span><div className="row svcqtd" style={{ flexWrap: "nowrap", gap: 8 }}>
-          <select aria-label="Serviço" style={{ flex: 1, minWidth: 0 }} value={escolhido ? svc.id : ""} onChange={(e) => { setServicoId(e.target.value); setExtras(extras.filter((x) => x !== e.target.value)); setHora(null); }}>
-            {!escolhido && <option value="" disabled>Escolha o serviço</option>}
-            {f.servicos.map((s) => <option key={s.id} value={s.id}>{s.nome} · {durTxt(s)} · {precoTxt(s)}</option>)}
-          </select>{escolhido && <Qtd id={svc.id} />}</div>
-          {escolhido && svc.descricao && <span className="muted svcd" style={{ fontSize: ".82rem", textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>{svc.descricao}</span>}</div>
-        {!escolhido ? <p className="muted" style={{ fontSize: ".88rem" }}>Escolha o serviço para ver os dias e horários livres.</p> : <>
-        {escolhidos.slice(1).map((s) => (
-          <div key={s.id} className="row extra" style={{ flexWrap: "nowrap", justifyContent: "space-between" }}>
-            <span style={{ minWidth: 0 }}>+ {s.nome} <span className="muted">· {durTxt(s)} · {precoTxt(s)}</span></span>
-            <span className="row" style={{ flexWrap: "nowrap", gap: 6 }}><Qtd id={s.id} /><button className="btn sm" aria-label={`Tirar ${s.nome}`} onClick={() => { setExtras(extras.filter((x) => x !== s.id)); setHora(null); }}>✕</button></span></div>))}
+        <div className="field"><span>{escolhidos.length > 1 && escolhido ? "Serviços" : "Serviço"}</span>
+        {escolhido && escolhidos.map((s, i) => (
+          <div key={s.id} className="svcitem">
+            <div className="svcinfo"><b>{s.nome}</b> <span className="muted">· {durTxt(s)} · {precoTxt(s)}</span>
+              {s.descricao && <div className="muted svcd" style={{ fontSize: ".82rem" }}>{s.descricao}</div>}</div>
+            <span className="svcctl"><Qtd id={s.id} /><button type="button" className="btn sm" aria-label={`Tirar ${s.nome}`} onClick={() => tirar(s.id, i)}>✕</button></span>
+          </div>))}
         {outros.length > 0 && (
-          <label className="selbtn"><span>+ Adicionar outro serviço</span>
-          <select aria-label="Adicionar outro serviço" value="" onChange={(e) => { if (e.target.value) { setExtras([...extras, e.target.value]); setHora(null); } }}>
-            <option value="" disabled>Adicionar outro serviço</option>
+          <label className="selbtn"><span>+ Adicionar serviço</span>
+          <select aria-label="Adicionar serviço" value="" onChange={(e) => { if (e.target.value) adicionar(e.target.value); }}>
+            <option value="" disabled>Adicionar serviço</option>
             {outros.map((s) => <option key={s.id} value={s.id}>{s.nome} · {durTxt(s)} · {precoTxt(s)}</option>)}
           </select></label>
-        )}
+        )}</div>
+        {!escolhido ? <p className="muted" style={{ fontSize: ".88rem" }}>Adicione o serviço para ver os dias e horários livres.</p> : <>
 
         <CalendarioMes month={mes} setMonth={setMes} sel={data} minMonth={t.slice(0, 7)} maxMonth={maxMonth}
           onSel={(d) => { setData(d); setHora(null); }}

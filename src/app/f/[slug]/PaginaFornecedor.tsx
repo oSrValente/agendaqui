@@ -181,7 +181,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
                   ? <div className="slots">{free.map((h) => <button key={h} className="slot" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: svc.id, data, hora: h })}>{h}</button>)}</div>
                   : <p className="muted" style={{ fontSize: ".88rem" }}>{isOpen(p, data) ? "Sem horários livres neste dia." : "Fechado neste dia."} Escolha outro dia com ponto verde.</p>}
               </div>
-              <p className="muted" style={{ fontSize: ".82rem" }}>{mine ? "Você pode agendar clientes do app ou pessoas sem cadastro." : pagTexto(p) + ". " + remTexto(p) + "."}</p>
+              {!mine && <p className="muted" style={{ fontSize: ".82rem" }}>{pagTexto(p) + ". " + remTexto(p) + "."}</p>}
             </div>
           )}
           </>}

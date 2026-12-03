@@ -9,7 +9,7 @@ import { useRecorte } from "@/components/Recorte";
 import { apagarFoto, perfisPorIds, reservasDoFornecedor, rpc, subirFoto } from "@/lib/dados";
 import { addDays, fmtBR, fmtDate, toHM, toMin, today } from "@/lib/datas";
 import { brl, buscaGoogle, digits, fmtDur, initials, msgErro, precoTxt } from "@/lib/formato";
-import { coverStyle, exigido, isPast, passoAgenda, lerLinkMaps, pagTexto, statusReal, vivo } from "@/lib/regras";
+import { coverStyle, exigido, isPast, passoAgenda, passoAuto, lerLinkMaps, pagTexto, statusReal, vivo } from "@/lib/regras";
 import { CATS, DIAS_LONG, MAPSRE, MAXPORT, ORDEM, UFN } from "@/lib/constantes";
 import { useCidades } from "@/lib/cidades";
 import { supa } from "@/lib/supabase/client";
@@ -360,12 +360,34 @@ function AbaHorarios({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
 }
 
 function IntervaloCard({ p }: { p: Fornecedor }) {
+  const app = useApp();
   const mais = p.servicos.length ? p.servicos.reduce((a, b) => (b.duracao < a.duracao ? b : a)) : null;
-  const passo = passoAgenda(p);
-  return (
+  const passo = passoAgenda(p), auto = passoAuto(p), ehAuto = p.intervalo_auto !== false;
+  const [ed, setEd] = useState<{ auto: boolean; min: number } | null>(null);
+  const [env, setEnv] = useState(false);
+  async function salvar() {
+    if (!ed) return;
+    if (!ed.auto && (ed.min < 5 || ed.min > 720)) { app.toast("Escolha um tempo entre 5 minutos e 12 horas."); return; }
+    setEnv(true);
+    const ok = await salvarForn(app, p.id, ed.auto ? { intervalo_auto: true } : { intervalo_auto: false, intervalo: ed.min }, "Tempo dos horários salvo.");
+    setEnv(false); if (ok) setEd(null);
+  }
+  const ex = (x: number) => <>Ex.: com horários a cada {fmtDur(x)}, o cliente vê 08:00, {toHM(480 + x)}, {toHM(480 + 2 * x)}…</>;
+  if (ed) { const h = Math.floor(ed.min / 60), m = ed.min % 60; return (
     <div className="card stack"><div className="secthead"><h3>Agendamento</h3></div>
+      <div className="field"><span>Mostrar horários a cada</span>
+        <label className="row" style={{ gap: 6, flexWrap: "nowrap" }}><input type="radio" name="int-modo" checked={ed.auto} onChange={() => setEd({ ...ed, auto: true })} />Igual ao serviço mais rápido ({fmtDur(auto)}{mais ? `, ${mais.nome}` : ""})</label>
+        <label className="row" style={{ gap: 6, flexWrap: "nowrap" }}><input type="radio" name="int-modo" checked={!ed.auto} onChange={() => setEd({ ...ed, auto: false })} />Escolher outro tempo</label>
+        {!ed.auto && <div className="row" style={{ flexWrap: "nowrap", gap: 6, maxWidth: 260 }}>
+          <select aria-label="Horas" value={h} onChange={(e) => setEd({ ...ed, min: Number(e.target.value) * 60 + m })}>{Array.from({ length: 13 }, (_, x) => <option key={x} value={x}>{x}h</option>)}</select>
+          <select aria-label="Minutos" value={m} onChange={(e) => setEd({ ...ed, min: h * 60 + Number(e.target.value) })}>{[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((x) => <option key={x} value={x}>{x}min</option>)}</select></div>}</div>
+      <p className="muted" style={{ fontSize: ".82rem", margin: 0 }}>{ex(ed.auto ? auto : Math.max(5, ed.min))}</p>
+      <div className="row"><button className="btn primary" onClick={salvar} disabled={env}>{env ? "Salvando…" : "Salvar"}</button><button className="btn" onClick={() => setEd(null)}>Cancelar</button></div></div>
+  ); }
+  return (
+    <div className="card stack"><div className="secthead"><h3>Agendamento</h3><button className="btn sm" onClick={() => setEd({ auto: ehAuto, min: ehAuto ? auto : passo })}>Editar</button></div>
       <dl className="view"><dt>Horários a cada</dt><dd>{fmtDur(passo)}</dd></dl>
-      <p className="muted" style={{ fontSize: ".82rem" }}>{mais ? <>Igual ao seu serviço mais rápido ({mais.nome}). </> : null}Ex.: com horários a cada {fmtDur(passo)}, o cliente vê 08:00, {toHM(480 + passo)}, {toHM(480 + 2 * passo)}…</p></div>
+      <p className="muted" style={{ fontSize: ".82rem" }}>{ehAuto ? (mais ? <>Igual ao seu serviço mais rápido ({mais.nome}). </> : null) : <>Tempo escolhido por você. </>}{ex(passo)}</p></div>
   );
 }
 

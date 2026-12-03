@@ -4,7 +4,7 @@ import type { Fornecedor, Ocupado, Perfil, Reserva } from "./tipos";
 
 const SEL_FORN = "*, servicos(*), portfolio(*)";
 /** quem não entrou na conta não pode ler telefone, endereço, mapa e Pix (o banco recusa) */
-const SEL_PUBLICO = "id, dono_id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, bloqueios, bloqueios_h, agenda_online, tem_endereco, pag_modo, pag_percentual, rem_permite, rem_horas, port_cats, intervalo, dur_min, servicos(*), portfolio(*)";
+const SEL_PUBLICO = "id, dono_id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, bloqueios, bloqueios_h, agenda_online, tem_endereco, pag_modo, pag_percentual, rem_permite, rem_horas, port_cats, intervalo, intervalo_auto, dur_min, servicos(*), portfolio(*)";
 async function sel() { const { data } = await supa().auth.getSession(); return data.session ? SEL_FORN : SEL_PUBLICO; }
 
 function arrumar(f: Fornecedor): Fornecedor {

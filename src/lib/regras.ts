@@ -14,8 +14,10 @@ export const isOpen = (p: Fornecedor, date: string) => {
   return !!(h && h.ativo) && !(p.bloqueios || []).includes(date);
 };
 
-/** os horários saem no ritmo do serviço mais rápido (sem serviço, vale o intervalo salvo) */
-export const passoAgenda = (p: Fornecedor) => Math.max(5, p.servicos?.length ? Math.min(...p.servicos.map((s) => s.duracao)) : p.intervalo || 30);
+/** ritmo do serviço mais rápido (sem serviço, vale o intervalo salvo) */
+export const passoAuto = (p: Fornecedor) => Math.max(5, p.servicos?.length ? Math.min(...p.servicos.map((s) => s.duracao)) : p.intervalo || 30);
+/** os horários saem no ritmo do serviço mais rápido, a não ser que o profissional tenha escolhido outro tempo */
+export const passoAgenda = (p: Fornecedor) => (p.intervalo_auto === false ? Math.max(5, p.intervalo || 30) : passoAuto(p));
 /** horários livres no intervalo escolhido pelo profissional (padrão 30 min), descontando pausa, reservas e o que já passou */
 export function slots(p: Fornecedor, date: string, dur: number, ocupados: Ocupado[], ignoreId?: string | null) {
   if (!isOpen(p, date) || date < today()) return [];

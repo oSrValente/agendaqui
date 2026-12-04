@@ -50,6 +50,8 @@ export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "forne
   const wa = <WaBtn tel={ctx === "cliente" ? f.telefone : tel} msg={waMsg} />;
   // pedido que o profissional precisa confirmar: o WhatsApp fica à vista, sem abrir o agendamento
   const combinarJa = pend && !past && (b.a_combinar || b.dur_a_combinar);
+  // pedido pendente na agenda do profissional: o botão de agendar fica junto ao pedido, sem abrir
+  const pedidoProf = ctx === "fornecedor" && pend && !past && vivo(b);
   const combMsg = ctx === "cliente"
     ? `Olá! Pedi um horário pelo app: ${b.servico}, ${fmtDate(b.data)} às ${b.hora}. Podemos combinar ${b.a_combinar && b.dur_a_combinar ? "o valor e o tempo" : b.a_combinar ? "o valor" : "o tempo"}?`
     : `Olá, ${nomeCli.split(" ")[0]}! Aqui é ${f.nome}, sobre o seu pedido de ${b.servico} em ${fmtDate(b.data)} às ${b.hora}.`;
@@ -93,8 +95,12 @@ export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "forne
         <span className="ttime">{gcal && <span className="gcal" title="Na sua Google Agenda"><Ico svg={GCAL} /></span>}{b.hora}</span>
         <svg className="chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
-      {combinarJa && !aberto && <div className="tcomb"><span>{ctx === "cliente" ? "Aguardando o profissional confirmar." : "Pedido aguardando sua confirmação."}</span>
-        <WaBtn tel={ctx === "cliente" ? f.telefone : tel} msg={combMsg} texto={ctx === "cliente" ? "Combinar pelo WhatsApp" : "Falar com o cliente"} /></div>}
+      {combinarJa && !aberto && ctx === "cliente" && <div className="tcomb"><span>Aguardando o profissional confirmar.</span>
+        <WaBtn tel={f.telefone} msg={combMsg} texto="Combinar pelo WhatsApp" /></div>}
+      {pedidoProf && !aberto && <div className="tcomb"><span>{combinarJa ? "Pedido aguardando sua confirmação." : "Aguardando o pagamento do cliente."}</span>
+        <span className="row" style={{ gap: 6 }}>
+          <button className="btn sm primary" disabled={env} onClick={() => acao("confirmar_pagamento", "Agendamento confirmado.")}>Agendar</button>
+          {combinarJa && <WaBtn tel={tel} msg={combMsg} texto="Falar com o cliente" />}</span></div>}
       {aberto && (
         <div className="tdetail">
           <div className="row" style={{ justifyContent: "space-between" }}><span className="time">{b.hora} – {toHM(toMin(b.hora) + b.duracao)}</span>{status}</div>

@@ -2,22 +2,29 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/components/App";
-import { Avatar, Carregando } from "@/components/ui";
-import { buscarFornecedores, ocupados as buscarOcupados } from "@/lib/dados";
+import { Avatar, Carregando, Ico } from "@/components/ui";
+import { buscarFornecedores, numerosComunidade, ocupados as buscarOcupados } from "@/lib/dados";
 import { addDays, fmtDate, today } from "@/lib/datas";
 import { brl, msgErro } from "@/lib/formato";
 import { coverStyle, inPeriod, nextFree, servicoMaisCurto, slots } from "@/lib/regras";
 import { CATS, UFN } from "@/lib/constantes";
 import { useCidades } from "@/lib/cidades";
 import type { Fornecedor, Ocupado } from "@/lib/tipos";
+import { MARCA } from "@/config/marca";
+
+const LUPA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+const SETA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
 
 export default function Busca() {
   const app = useApp();
   const cidades = useCidades();
   const [q, setQ] = useState(""); const [uf, setUf] = useState(""); const [cidade, setCidade] = useState("");
   const [cat, setCat] = useState(""); const [data, setData] = useState(today()); const [periodo, setPeriodo] = useState("");
+  const [aberta, setAberta] = useState(false);
   const [lista, setLista] = useState<Fornecedor[] | null>(null);
   const [oc, setOc] = useState<Ocupado[]>([]);
+  const [nums, setNums] = useState<{ profissionais: number; clientes: number } | null | undefined>(undefined);
+  useEffect(() => { numerosComunidade().then(setNums); }, [app.versao]);
   // por padrão a busca começa na cidade e no estado de quem está usando
   const [padrao, setPadrao] = useState(false);
   useEffect(() => {
@@ -88,20 +95,30 @@ export default function Busca() {
   }, [lista, oc, q, data, periodo, app]);
 
   const anyFilter = q || uf || cidade || cat || data !== today() || periodo;
+  const PER: Record<string, string> = { manha: "Manhã", tarde: "Tarde", noite: "Noite" };
+  const resumo = [cidade ? `${cidade} · ${uf}` : uf, cat, data !== today() ? fmtDate(data) : "", PER[periodo] || ""].filter(Boolean).join(" · ");
   return (
     <>
       <section className="hero">
         <div><h1>Encontre um profissional e marque seu horário</h1><div className="label" style={{ marginTop: 2 }}>Agendamento online</div></div>
+        {!aberta ? (
+          <button type="button" className="buscabar" onClick={() => setAberta(true)} aria-expanded="false">
+            <Ico svg={LUPA} /><span className="bb-txt"><span>{q || "Buscar serviço ou profissional"}</span>
+              {resumo && <small>{resumo}</small>}</span><Ico svg={SETA} className="bb-seta" />
+          </button>
+        ) : (
         <form className="search" onSubmit={(e) => e.preventDefault()}>
-          <label className="field q"><span>Serviço ou profissional</span><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ex.: corte, fisioterapia, banho" /></label>
+          <button type="button" className="bb-fechar" onClick={() => setAberta(false)} aria-label="Recolher a busca"><Ico svg={SETA} /></button>
+          <label className="field q"><span>Serviço ou profissional</span><input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ex.: corte, fisioterapia, banho" /></label>
           <label className="field"><span>Estado</span><select value={uf} onChange={(e) => { setUf(e.target.value); setCidade(""); }}><option value="">Todos</option>{Object.keys(UFN).map((u) => <option key={u} value={u}>{u} · {UFN[u]}</option>)}</select></label>
           <label className="field"><span>Cidade</span><select value={cidade} disabled={!uf} onChange={(e) => setCidade(e.target.value)}><option value="">{uf ? "Todas" : "Escolha o estado"}</option>{uf && (cidades?.[uf] || []).map((c) => <option key={c}>{c}</option>)}</select></label>
           <label className="field q"><span>Tipo de serviço</span><select value={cat} onChange={(e) => setCat(e.target.value)}><option value="">Todos</option>{CATS.map((c) => <option key={c}>{c}</option>)}</select></label>
           <label className="field"><span>Dia</span><input type="date" min={today()} value={data} onChange={(e) => setData(e.target.value)} /></label>
           <label className="field"><span>Horário</span><select value={periodo} onChange={(e) => setPeriodo(e.target.value)}><option value="">Qualquer</option><option value="manha">Manhã (até 12h)</option><option value="tarde">Tarde (12h às 18h)</option><option value="noite">Noite (após 18h)</option></select></label>
         </form>
+        )}
       </section>
-      {!cards ? <Carregando /> : <>
+      {!anyFilter ? <Convite nums={nums} logado={!!app.uid} /> : !cards ? <Carregando /> : <>
         <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
           <h2>{cards.length} {cards.length === 1 ? "profissional encontrado" : "profissionais encontrados"}</h2>
           {anyFilter && <button className="btn sm" onClick={() => { setQ(""); setUf(""); setCidade(""); setCat(""); setData(today()); setPeriodo(""); }}>Limpar filtros</button>}
@@ -109,5 +126,32 @@ export default function Busca() {
         {cards.length ? <div className="results">{cards}</div> : <div className="empty">Nenhum profissional com esses filtros. Tente outro dia ou horário, ou limpe os filtros.</div>}
       </>}
     </>
+  );
+}
+
+/** busca sem nenhum filtro: em vez da lista, os números da comunidade e um convite */
+function Convite({ nums, logado }: { nums: { profissionais: number; clientes: number } | null | undefined; logado: boolean }) {
+  if (nums === undefined) return <Carregando />;
+  return (
+    <div className="card convite">
+      {nums && <div className="convite-nums">
+        <div><b>{nums.profissionais.toLocaleString("pt-BR")}</b><span>{nums.profissionais === 1 ? "profissional" : "profissionais"}</span></div>
+        <div><b>{nums.clientes.toLocaleString("pt-BR")}</b><span>{nums.clientes === 1 ? "cliente" : "clientes"}</span></div>
+      </div>}
+      {nums && <p className="muted" style={{ marginBottom: 6 }}>pessoas já cadastradas no {MARCA.nome}</p>}
+      {logado
+        ? <>
+          <h2>Que bom ter você nesta comunidade!</h2>
+          <p className="muted">Use a busca acima para escolher o serviço, a cidade ou o dia e encontrar o seu profissional.</p>
+        </>
+        : <>
+          <h2>Venha fazer parte desta comunidade</h2>
+          <p className="muted">Clientes marcam horário em poucos toques, e profissionais recebem agendamentos online, sem trocar mensagens. É grátis.</p>
+          <div className="row" style={{ gap: 8, justifyContent: "center", marginTop: 14 }}>
+            <Link className="btn primary" href="/entrar?aba=criar">Criar minha conta grátis</Link>
+          </div>
+          <p className="muted" style={{ fontSize: ".85rem", marginTop: 12 }}>Ou use a busca acima para ver os profissionais.</p>
+        </>}
+    </div>
   );
 }

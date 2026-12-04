@@ -183,7 +183,7 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
   );
   return (
     <div className="card stack"><div className="secthead"><h3>Serviços e preços</h3>
-      <div className="row"><button className="btn sm primary" onClick={() => setJanela("salvar")}>+ Adicionar serviço</button><button className="btn sm" onClick={() => setDraft(p.servicos.map((s) => ({ ...s })))}>Editar serviços</button></div></div><Lock />
+      <div className="row"><button className="btn sm primary" onClick={() => setJanela("salvar")}>+ Adicionar serviço</button><button className="btn sm" onClick={() => setDraft(p.servicos.map((s) => ({ ...s })))}>Editar serviços</button></div></div>
       {!p.servicos.length ? <div className="empty">Nenhum serviço cadastrado ainda. Clique em <b>+ Adicionar serviço</b> para criar o primeiro, com nome, duração e preço (ou preço a combinar).</div> : (
         <>{p.servicos.length > 1 && <p className="muted" style={{ fontSize: ".85rem", margin: 0 }}>Segure em <b>⠿</b> e arraste para mudar a ordem em que os serviços aparecem.</p>}
         <Arrastavel itens={p.servicos} aoSoltar={reordenar} render={(s, alca) => (
@@ -319,6 +319,7 @@ function AbaHorarios({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
 
   return <div className="stack">
     <IntervaloCard p={p} />
+    <RemarcacaoCard p={p} />
     {!h ? (
       <div className="card stack"><div className="secthead"><h3>Horário de cada dia</h3><button className="btn sm" onClick={() => setH(JSON.parse(JSON.stringify(p.horarios)))}>Editar</button></div><Lock />
         <div className="tablewrap"><table className="svcs"><thead><tr><th>Dia</th><th>Atendimento</th><th>Pausa</th></tr></thead><tbody>
@@ -359,22 +360,49 @@ function AbaHorarios({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
   </div>;
 }
 
+function RemarcacaoCard({ p }: { p: Fornecedor }) {
+  const app = useApp();
+  const [rem, setRem] = useState<{ permite: boolean; horas: number } | null>(null);
+  const hs = [1, 2, 3, 6, 12, 24, 48, 72];
+  return <>
+    {rem ? (
+      <div className="card stack"><h3>Editar remarcação</h3>
+        <div className="opts">
+          <label className={rem.permite ? "on" : ""}><input type="radio" name="rm" checked={rem.permite} onChange={() => setRem({ ...rem, permite: true })} /><span><b>Permitir que o cliente remarque</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>O cliente muda o dia ou o horário pelo app, dentro do prazo.</span></span></label>
+          <label className={!rem.permite ? "on" : ""}><input type="radio" name="rm" checked={!rem.permite} onChange={() => setRem({ ...rem, permite: false })} /><span><b>Não permitir</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>Só você remarca. O cliente pode falar com você pelo WhatsApp.</span></span></label></div>
+        <label className="field" style={{ maxWidth: 320 }}><span>Prazo limite para remarcar</span><select value={rem.horas} onChange={(e) => setRem({ ...rem, horas: Number(e.target.value) })}>{hs.map((h) => <option key={h} value={h}>Até {h} {h === 1 ? "hora" : "horas"} antes do horário</option>)}</select></label>
+        <div className="row"><button className="btn primary" onClick={async () => { if (await salvarForn(app, p.id, { rem_permite: rem.permite, rem_horas: rem.horas }, "Regra de remarcação salva.")) setRem(null); }}>Salvar</button><button className="btn" onClick={() => setRem(null)}>Cancelar</button></div>
+      </div>
+    ) : (
+      <div className="card stack"><div className="secthead"><h3>Remarcação pelo cliente</h3><button className="btn sm" onClick={() => setRem({ permite: p.rem_permite, horas: p.rem_horas })}>Editar</button></div><Lock />
+        <dl className="view"><dt>Remarcar pelo app</dt><dd>{p.rem_permite ? "Permitido" : "Não permitido"}</dd>{p.rem_permite && <><dt>Prazo limite</dt><dd>Até {p.rem_horas} {p.rem_horas === 1 ? "hora" : "horas"} antes do horário</dd></>}</dl>
+        <p className="muted" style={{ fontSize: ".82rem" }}>Você, como profissional, pode remarcar qualquer reserva a qualquer momento.</p>
+      </div>
+    )}
+  </>;
+}
+
 function IntervaloCard({ p }: { p: Fornecedor }) {
   const app = useApp();
   const mais = p.servicos.length ? p.servicos.reduce((a, b) => (b.duracao < a.duracao ? b : a)) : null;
   const passo = passoAgenda(p), auto = passoAuto(p), ehAuto = p.intervalo_auto !== false;
-  const [ed, setEd] = useState<{ auto: boolean; min: number } | null>(null);
+  const [ed, setEd] = useState<{ online: boolean; auto: boolean; min: number } | null>(null);
   const [env, setEnv] = useState(false);
   async function salvar() {
     if (!ed) return;
     if (!ed.auto && (ed.min < 5 || ed.min > 720)) { app.toast("Escolha um tempo entre 5 minutos e 12 horas."); return; }
     setEnv(true);
-    const ok = await salvarForn(app, p.id, ed.auto ? { intervalo_auto: true } : { intervalo_auto: false, intervalo: ed.min }, "Tempo dos horários salvo.");
+    const campos: Partial<Fornecedor> = { agenda_online: ed.online, ...(ed.auto ? { intervalo_auto: true } : { intervalo_auto: false, intervalo: ed.min }) };
+    const ok = await salvarForn(app, p.id, campos, ed.online ? "Agendamento salvo. Os clientes podem agendar pelo site." : "Agendamento salvo. Os clientes vão ser levados para o seu WhatsApp.");
     setEnv(false); if (ok) setEd(null);
   }
   const ex = (x: number) => <>Ex.: com horários a cada {fmtDur(x)}, o cliente vê 08:00, {toHM(480 + x)}, {toHM(480 + 2 * x)}…</>;
   if (ed) { const h = Math.floor(ed.min / 60), m = ed.min % 60; return (
-    <div className="card stack"><div className="secthead"><h3>Agendamento</h3></div>
+    <div className="card stack"><div className="secthead"><h3>Editar agendamento</h3></div>
+      <div className="opts">
+        <label className={ed.online ? "on" : ""}><input type="radio" name="ag-online" checked={ed.online} onChange={() => setEd({ ...ed, online: true })} /><span><b>Clientes agendam on-line</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>O cliente escolhe o dia e o horário pelo site.</span></span></label>
+        <label className={!ed.online ? "on" : ""}><input type="radio" name="ag-online" checked={!ed.online} onChange={() => setEd({ ...ed, online: false })} /><span><b>Só pelo WhatsApp</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>Quando o cliente tocar em agendar, ele vê um aviso e vai para a conversa com você no WhatsApp. Você continua marcando os horários na sua agenda.</span></span></label>
+      </div>
       <div className="field"><span>Mostrar horários a cada</span>
         <label className="row" style={{ gap: 6, flexWrap: "nowrap" }}><input type="radio" name="int-modo" checked={ed.auto} onChange={() => setEd({ ...ed, auto: true })} />Igual ao serviço mais rápido ({fmtDur(auto)}{mais ? `, ${mais.nome}` : ""})</label>
         <label className="row" style={{ gap: 6, flexWrap: "nowrap" }}><input type="radio" name="int-modo" checked={!ed.auto} onChange={() => setEd({ ...ed, auto: false })} />Escolher outro tempo</label>
@@ -385,8 +413,9 @@ function IntervaloCard({ p }: { p: Fornecedor }) {
       <div className="row"><button className="btn primary" onClick={salvar} disabled={env}>{env ? "Salvando…" : "Salvar"}</button><button className="btn" onClick={() => setEd(null)}>Cancelar</button></div></div>
   ); }
   return (
-    <div className="card stack"><div className="secthead"><h3>Agendamento</h3><button className="btn sm" onClick={() => setEd({ auto: ehAuto, min: ehAuto ? auto : passo })}>Editar</button></div>
-      <dl className="view"><dt>Horários a cada</dt><dd>{fmtDur(passo)}</dd></dl>
+    <div className="card stack"><div className="secthead"><h3>Agendamento</h3><button className="btn sm" onClick={() => setEd({ online: p.agenda_online, auto: ehAuto, min: ehAuto ? auto : passo })}>Editar</button></div>
+      <dl className="view"><dt>Como o cliente agenda</dt><dd>{p.agenda_online ? "On-line, pelo site" : "Só pelo WhatsApp"}</dd>
+        <dt>Horários a cada</dt><dd>{fmtDur(passo)}</dd></dl>
       <p className="muted" style={{ fontSize: ".82rem" }}>{ehAuto ? (mais ? <>Igual ao seu serviço mais rápido ({mais.nome}). </> : null) : <>Tempo escolhido por você. </>}{ex(passo)}</p></div>
   );
 }
@@ -394,7 +423,6 @@ function IntervaloCard({ p }: { p: Fornecedor }) {
 function AbaPagamento({ p }: { p: Fornecedor }) {
   const app = useApp();
   const [d, setD] = useState<{ modo: PagModo; pct: number; pix: string } | null>(null);
-  const [rem, setRem] = useState<{ permite: boolean; horas: number } | null>(null);
   const [erroPag, setErroPag] = useState("");
   const editarPag = (v: typeof d) => { setErroPag(""); setD(v); };
   async function salvarPag() {
@@ -405,14 +433,7 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
     if (await salvarForn(app, p.id, { pag_modo: d.modo, pag_percentual: d.modo === "integral" ? 100 : d.modo === "parcial" ? d.pct : p.pag_percentual, pix: d.pix.trim() }, "Regra de pagamento salva.")) setD(null);
   }
   const o = (v: PagModo, t: string, sub: string) => <label className={d!.modo === v ? "on" : ""}><input type="radio" name="pg-modo" checked={d!.modo === v} onChange={() => editarPag({ ...d!, modo: v })} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{sub}</span></span></label>;
-  const hs = [1, 2, 3, 6, 12, 24, 48, 72];
-  const online = (v: boolean) => salvarForn(app, p.id, { agenda_online: v }, v ? "Pronto: os clientes podem agendar pelo site." : "Pronto: os clientes vão ser levados para o seu WhatsApp para agendar.");
   return <>
-    <div className="card stack" style={{ maxWidth: 680, marginBottom: 16 }}><h3>Agendamento</h3>
-      <div className="opts">
-        <label className={p.agenda_online ? "on" : ""}><input type="radio" name="ag-online" checked={p.agenda_online} onChange={() => online(true)} /><span><b>Clientes agendam on-line</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>O cliente escolhe o dia e o horário pelo site.</span></span></label>
-        <label className={!p.agenda_online ? "on" : ""}><input type="radio" name="ag-online" checked={!p.agenda_online} onChange={() => online(false)} /><span><b>Só pelo WhatsApp</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>Quando o cliente tocar em agendar, ele vê um aviso e vai para a conversa com você no WhatsApp. Você continua marcando os horários na sua agenda.</span></span></label>
-      </div></div>
     {d ? (
       <div className="card stack" style={{ maxWidth: 680 }}><h3>Editar confirmação e pagamento</h3>
         <div className="opts">{o("nenhum", "Confirmar na hora", "A reserva é confirmada assim que o cliente agenda. O pagamento é feito no local.")}
@@ -428,20 +449,6 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
         <dl className="view"><dt>Regra</dt><dd>{pagTexto(p)}</dd>{p.pag_modo !== "nenhum" && <><dt>Chave Pix</dt><dd>{p.pix || <span className="muted">Não informada</span>}</dd></>}</dl>
         {p.pag_modo !== "nenhum" && <p className="muted" style={{ fontSize: ".85rem" }}>Enquanto o pagamento não é feito, o horário fica reservado e aparece como &quot;Aguardando pagamento&quot;. Você também pode confirmar manualmente um pagamento recebido por fora.</p>}
         <p className="muted" style={{ fontSize: ".82rem" }}>Nesta versão o pagamento é simulado. Na próxima etapa ele passa a ser feito por Pix, com confirmação automática.</p>
-      </div>
-    )}
-    {rem ? (
-      <div className="card stack" style={{ maxWidth: 680, marginTop: 16 }}><h3>Editar remarcação</h3>
-        <div className="opts">
-          <label className={rem.permite ? "on" : ""}><input type="radio" name="rm" checked={rem.permite} onChange={() => setRem({ ...rem, permite: true })} /><span><b>Permitir que o cliente remarque</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>O cliente muda o dia ou o horário pelo app, dentro do prazo.</span></span></label>
-          <label className={!rem.permite ? "on" : ""}><input type="radio" name="rm" checked={!rem.permite} onChange={() => setRem({ ...rem, permite: false })} /><span><b>Não permitir</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>Só você remarca. O cliente pode falar com você pelo WhatsApp.</span></span></label></div>
-        <label className="field" style={{ maxWidth: 320 }}><span>Prazo limite para remarcar</span><select value={rem.horas} onChange={(e) => setRem({ ...rem, horas: Number(e.target.value) })}>{hs.map((h) => <option key={h} value={h}>Até {h} {h === 1 ? "hora" : "horas"} antes do horário</option>)}</select></label>
-        <div className="row"><button className="btn primary" onClick={async () => { if (await salvarForn(app, p.id, { rem_permite: rem.permite, rem_horas: rem.horas }, "Regra de remarcação salva.")) setRem(null); }}>Salvar</button><button className="btn" onClick={() => setRem(null)}>Cancelar</button></div>
-      </div>
-    ) : (
-      <div className="card stack" style={{ maxWidth: 680, marginTop: 16 }}><div className="secthead"><h3>Remarcação pelo cliente</h3><button className="btn sm" onClick={() => setRem({ permite: p.rem_permite, horas: p.rem_horas })}>Editar</button></div><Lock />
-        <dl className="view"><dt>Remarcar pelo app</dt><dd>{p.rem_permite ? "Permitido" : "Não permitido"}</dd>{p.rem_permite && <><dt>Prazo limite</dt><dd>Até {p.rem_horas} {p.rem_horas === 1 ? "hora" : "horas"} antes do horário</dd></>}</dl>
-        <p className="muted" style={{ fontSize: ".82rem" }}>Você, como profissional, pode remarcar qualquer reserva a qualquer momento.</p>
       </div>
     )}
   </>;
@@ -495,8 +502,13 @@ function AbaFotos({ p }: { p: Fornecedor }) {
       <div className="row upbar"><label className="field" style={{ minWidth: 180 }}><span>Categoria das fotos novas</span>{catSel(upCat, setUpCat)}</label>
         <label className={"btn primary" + (port.length >= MAXPORT || env ? " disabled" : "")}>{env ? "Enviando…" : "+ Adicionar fotos"}<input type="file" accept="image/*" multiple hidden disabled={port.length >= MAXPORT} onChange={(e) => { adicionar(e.target.files); e.target.value = ""; }} /></label>
         <span className="muted" style={{ fontSize: ".82rem" }}>Você pode selecionar várias fotos de uma vez.</span></div>
-      {port.length ? <div className="port">{port.map((x, i) => <div key={x.id} className="pitem"><img src={x.url} alt={`Foto ${i + 1} do portfólio`} />
-        <button className="btn sm danger" onClick={() => apagar(x.id, x.url)} aria-label={`Remover foto ${i + 1}`}>✕</button>{catSel(x.categoria, (v) => mudarCat(x.id, v), `Categoria da foto ${i + 1}`)}</div>)}</div>
+      {port.length ? <div className="stack" style={{ gap: 14 }}>{[...cats, ""].map((c) => {
+        const fs = port.filter((x) => (cats.includes(x.categoria) ? x.categoria : "") === c);
+        if (!fs.length) return null;
+        return <section key={c || "_sem"} className="stack" style={{ gap: 8 }}><h4 style={{ margin: 0 }}>{c || "Sem categoria"} <span className="muted" style={{ fontWeight: 400 }}>({fs.length})</span></h4>
+          <div className="port">{fs.map((x) => { const i = port.indexOf(x); return <div key={x.id} className="pitem"><img src={x.url} alt={`Foto ${i + 1} do portfólio`} />
+            <button className="btn sm danger" onClick={() => apagar(x.id, x.url)} aria-label={`Remover foto ${i + 1}`}>✕</button>{catSel(cats.includes(x.categoria) ? x.categoria : "", (v) => mudarCat(x.id, v), `Categoria da foto ${i + 1}`)}</div>; })}</div></section>;
+      })}</div>
         : <div className="empty">Nenhuma foto ainda. Adicione fotos dos seus trabalhos, do antes e depois ou do seu espaço.</div>}
     </div>
   </>;

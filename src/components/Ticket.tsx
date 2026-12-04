@@ -70,7 +70,7 @@ export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "forne
       actions = <>
         {pend && ctx === "cliente" && !b.a_combinar && !b.dur_a_combinar && <button className="btn sm primary" onClick={() => app.pagar(b, f)}>Pagar {brl(b.exigido)}</button>}
         {pend && ctx === "fornecedor" && (b.a_combinar || b.dur_a_combinar
-          ? <button className="btn sm primary" disabled={env} onClick={() => acao("confirmar_pagamento", "Agendamento confirmado.")}>Confirmar agendamento</button>
+          ? <button className="btn sm primary" onClick={() => app.agendar({ fornecedorId: f.id, reservaId: b.id, confirmar: true })}>Confirmar agendamento</button>
           : <button className="btn sm primary" disabled={env} onClick={() => acao("confirmar_pagamento", "Pagamento registrado e reserva confirmada.")}>Confirmar pagamento recebido</button>)}
         {pr.ok && <button className="btn sm" onClick={() => app.agendar({ fornecedorId: f.id, reservaId: b.id })}>Remarcar</button>}
         <button className="btn sm danger" onClick={() => setConfCancel(true)}>Cancelar</button>
@@ -99,7 +99,7 @@ export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "forne
         <WaBtn tel={f.telefone} msg={combMsg} texto="Combinar pelo WhatsApp" /></div>}
       {pedidoProf && !aberto && <div className="tcomb"><span>{combinarJa ? "Pedido aguardando sua confirmação." : "Aguardando o pagamento do cliente."}</span>
         <span className="row" style={{ gap: 6 }}>
-          <button className="btn sm primary" disabled={env} onClick={() => acao("confirmar_pagamento", "Agendamento confirmado.")}>Agendar</button>
+          <button className="btn sm primary" onClick={() => app.agendar({ fornecedorId: f.id, reservaId: b.id, confirmar: true })}>Confirmar agendamento</button>
           {combinarJa && <WaBtn tel={tel} msg={combMsg} texto="Falar com o cliente" />}</span></div>}
       {aberto && (
         <div className="tdetail">

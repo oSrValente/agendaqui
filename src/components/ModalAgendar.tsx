@@ -16,6 +16,8 @@ const num = (r: Reserva): Reserva => ({ ...r, exigido: Number(r.exigido), preco:
 export type AgendarOpts = {
   fornecedorId: string; servicoId?: string; data?: string; hora?: string; reservaId?: string;
   clienteId?: string; avulso?: { nome: string; telefone: string };
+  /** pedido pendente: o profissional confirma, altera ou cancela */
+  confirmar?: boolean;
 };
 
 export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOpts; fechar: () => void; abrirPagamento: (rs: Reserva[], f: Fornecedor) => void }) {
@@ -42,6 +44,9 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
   /** como estava antes de remarcar (para a mensagem) */
   const [antes, setAntes] = useState<{ data: string; hora: string; tel: string; nome: string } | null>(null);
   const editar = !!opts.reservaId;
+  const confirmando = editar && !!opts.confirmar;
+  const [original, setOriginal] = useState("");
+  const [confCancel, setConfCancel] = useState(false);
 
   async function recarregarOcupados(id: string) {
     setOc(await buscarOcupados([id], today(), addDays(today(), 120)));
@@ -79,6 +84,7 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
             const ids = itens.map((x) => x.id).filter((x) => x !== sid && forn.servicos.some((s) => s.id === x));
             setExtras(ids);
             setQtd(Object.fromEntries(itens.map((x) => [x.id, Math.max(1, x.qtd || 1)])));
+            setOriginal(JSON.stringify([r.data, r.hora, (itens.length ? itens : [{ id: sid }]).flatMap((x) => Array(Math.max(1, x.qtd || 1)).fill(x.id))]));
           }
         }
         const svc = forn.servicos.find((s) => s.id === sid) || servicoMaisCurto(forn);
@@ -161,6 +167,19 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
       : { acao: { texto: "Abrir o WhatsApp", href: `https://wa.me/?text=${encodeURIComponent(msg)}`, wa: true } });
   }
 
+  async function cancelarPedido() {
+    if (!f || enviando) return;
+    setEnviando(true);
+    try {
+      await rpc("cancelar_reserva", { p_reserva: opts.reservaId });
+      fechar(); await app.recarregar();
+      const nome = antes?.nome ? ", " + antes.nome.split(" ")[0] : "";
+      const msg = `Olá${nome}! Aqui é ${f.nome}. Infelizmente não vou conseguir atender o seu pedido de ${nomes}${antes ? ` em ${fmtDate(antes.data)} às ${antes.hora}` : ""}. Se quiser, me chame por aqui para marcarmos outro horário.`;
+      app.aviso("Agendamento cancelado", "O horário voltou a ficar livre. Avise o cliente pelo WhatsApp.",
+        antes && digits(antes.tel).length >= 10 ? { acao: { texto: "Avisar o cliente no WhatsApp", href: waUrl(antes.tel, msg), wa: true } } : undefined);
+    } catch (e) { app.toast(msgErro(e)); setEnviando(false); }
+  }
+
   async function confirmar() {
     if (multi) { await confirmarVarios(); return; }
     if (!f || !horaOk || enviando) return;
@@ -169,6 +188,18 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
     if (!escolhido) { app.toast("Escolha o serviço."); return; }
     setEnviando(true);
     try {
+      if (confirmando) {
+        // só remarca se o profissional mudou dia, hora ou serviços; depois confirma
+        const mudou = JSON.stringify([data, horaOk, lista]) !== original;
+        if (mudou) await rpc("remarcar_reserva", { p_reserva: opts.reservaId, p_servico: svc.id, p_data: data, p_hora: horaOk, p_extras: lista.slice(1) });
+        await rpc("confirmar_pagamento", { p_reserva: opts.reservaId });
+        fechar(); await app.recarregar();
+        const nome = antes?.nome ? ", " + antes.nome.split(" ")[0] : "";
+        const msg = `Olá${nome}! Aqui é ${f.nome}. Seu agendamento está confirmado: ${nomes}, ${fmtDate(data)} às ${horaOk}. Qualquer dúvida, me chame por aqui.`;
+        app.aviso("Agendamento confirmado", `${nomes}, ${fmtDateM(data)} às ${horaOk}. Avise o cliente pelo WhatsApp.`,
+          antes && digits(antes.tel).length >= 10 ? { acao: { texto: "Avisar o cliente no WhatsApp", href: waUrl(antes.tel, msg), wa: true } } : undefined);
+        return;
+      }
       if (editar) {
         await rpc("remarcar_reserva", { p_reserva: opts.reservaId, p_servico: svc.id, p_data: data, p_hora: horaOk, p_extras: lista.slice(1) });
         fechar(); await app.recarregar();
@@ -251,8 +282,9 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
     <div className="overlay" onClick={fundo}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
         <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}>
-          <div>{!editar && <div className="label">{f.nome}</div>}<h2 id="mTitle">{editar ? "Remarcar reserva" : own ? "Agendar um cliente" : "Novo agendamento"}</h2>
-            {editar && antes && <div className="rmcli">{own ? <>Cliente: <b>{antes.nome || "Cliente"}</b></> : <b>{f.nome}</b>}<div className="muted">Horário atual: {fmtDate(antes.data)} às {antes.hora}</div></div>}</div>
+          <div>{!editar && <div className="label">{f.nome}</div>}<h2 id="mTitle">{confirmando ? "Confirmar agendamento" : editar ? "Remarcar reserva" : own ? "Agendar um cliente" : "Novo agendamento"}</h2>
+            {editar && antes && <div className="rmcli">{own ? <>Cliente: <b>{antes.nome || "Cliente"}</b></> : <b>{f.nome}</b>}<div className="muted">{confirmando ? "Pedido para" : "Horário atual:"} {fmtDate(antes.data)} às {antes.hora}</div>
+              {confirmando && <div className="muted" style={{ fontSize: ".82rem" }}>Confira os dados. Se quiser, troque o serviço, o dia ou o horário antes de confirmar.</div>}</div>}</div>
           <button className="btn sm" onClick={fechar} aria-label="Fechar">✕</button>
         </div>
 
@@ -338,10 +370,15 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
             {" "}Você terá {PRAZO_MIN} minutos para pagar.
           </span></div>
         )}
+        {confirmando && (confCancel
+          ? <div className="row" style={{ justifyContent: "flex-end", gap: 6 }}><span className="muted" style={{ fontSize: ".85rem" }}>Cancelar este pedido?</span>
+              <button className="btn sm danger solid" disabled={enviando} onClick={cancelarPedido}>Sim, cancelar</button>
+              <button className="btn sm" onClick={() => setConfCancel(false)}>Não</button></div>
+          : <div className="row" style={{ justifyContent: "flex-start" }}><button className="btn danger" onClick={() => setConfCancel(true)}>Cancelar agendamento</button></div>)}
         <div className="row" style={{ justifyContent: "flex-end" }}>
           <button className="btn" onClick={fechar}>Voltar</button>
           <button className="btn primary" onClick={confirmar} disabled={(multi ? !prontos : !horaOk) || enviando}>
-            {enviando ? "Salvando…" : multi && !prontos ? `Escolha os horários (${unidades.filter((u) => tempos[u.k]).length}/${unidades.length})` : editar ? "Salvar novo horário" : ex > 0 ? "Reservar e pagar" : combinar && !own ? "Pedir horário" : "Confirmar agendamento"}
+            {enviando ? "Salvando…" : multi && !prontos ? `Escolha os horários (${unidades.filter((u) => tempos[u.k]).length}/${unidades.length})` : confirmando ? "Confirmar agendamento" : editar ? "Salvar novo horário" : ex > 0 ? "Reservar e pagar" : combinar && !own ? "Pedir horário" : "Confirmar agendamento"}
           </button>
         </div>
       </div>

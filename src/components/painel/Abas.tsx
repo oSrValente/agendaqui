@@ -495,8 +495,13 @@ function AbaFotos({ p }: { p: Fornecedor }) {
       <div className="row upbar"><label className="field" style={{ minWidth: 180 }}><span>Categoria das fotos novas</span>{catSel(upCat, setUpCat)}</label>
         <label className={"btn primary" + (port.length >= MAXPORT || env ? " disabled" : "")}>{env ? "Enviando…" : "+ Adicionar fotos"}<input type="file" accept="image/*" multiple hidden disabled={port.length >= MAXPORT} onChange={(e) => { adicionar(e.target.files); e.target.value = ""; }} /></label>
         <span className="muted" style={{ fontSize: ".82rem" }}>Você pode selecionar várias fotos de uma vez.</span></div>
-      {port.length ? <div className="port">{port.map((x, i) => <div key={x.id} className="pitem"><img src={x.url} alt={`Foto ${i + 1} do portfólio`} />
-        <button className="btn sm danger" onClick={() => apagar(x.id, x.url)} aria-label={`Remover foto ${i + 1}`}>✕</button>{catSel(x.categoria, (v) => mudarCat(x.id, v), `Categoria da foto ${i + 1}`)}</div>)}</div>
+      {port.length ? <div className="stack" style={{ gap: 14 }}>{[...cats, ""].map((c) => {
+        const fs = port.filter((x) => (cats.includes(x.categoria) ? x.categoria : "") === c);
+        if (!fs.length) return null;
+        return <section key={c || "_sem"} className="stack" style={{ gap: 8 }}><h4 style={{ margin: 0 }}>{c || "Sem categoria"} <span className="muted" style={{ fontWeight: 400 }}>({fs.length})</span></h4>
+          <div className="port">{fs.map((x) => { const i = port.indexOf(x); return <div key={x.id} className="pitem"><img src={x.url} alt={`Foto ${i + 1} do portfólio`} />
+            <button className="btn sm danger" onClick={() => apagar(x.id, x.url)} aria-label={`Remover foto ${i + 1}`}>✕</button>{catSel(cats.includes(x.categoria) ? x.categoria : "", (v) => mudarCat(x.id, v), `Categoria da foto ${i + 1}`)}</div>; })}</div></section>;
+      })}</div>
         : <div className="empty">Nenhuma foto ainda. Adicione fotos dos seus trabalhos, do antes e depois ou do seu espaço.</div>}
     </div>
   </>;

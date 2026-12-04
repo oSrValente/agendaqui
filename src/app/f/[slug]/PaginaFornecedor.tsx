@@ -15,6 +15,11 @@ import { MARCA } from "@/config/marca";
 import { ABAS_GESTAO, AbaGestao } from "@/components/painel/Abas";
 import type { Fornecedor, Ocupado } from "@/lib/tipos";
 
+/** no computador (tela larga), o bloco já vem aberto; no celular continua fechado */
+function abrirNoPc(el: HTMLDetailsElement | null) {
+  if (el && !el.dataset.ini) { el.dataset.ini = "1"; if (window.matchMedia("(min-width: 861px)").matches) el.open = true; }
+}
+
 export function PaginaFornecedor({ slug }: { slug: string }) {
   const app = useApp();
   const router = useRouter(); const sp = useSearchParams();
@@ -185,7 +190,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
             </div>
           )}
           </>}
-          <details className="card hbar">
+          <details className="card hbar" ref={abrirNoPc}>
             <summary><span>Horário de atendimento</span><svg className="chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></summary>
             <div className="hours">{ORDEM.map((d) => { const h = p.horarios[String(d)]; return [
               <span key={"n" + d}>{DIAS_LONG[d]}</span>,

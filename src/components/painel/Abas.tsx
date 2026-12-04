@@ -319,6 +319,7 @@ function AbaHorarios({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
 
   return <div className="stack">
     <IntervaloCard p={p} />
+    <RemarcacaoCard p={p} />
     {!h ? (
       <div className="card stack"><div className="secthead"><h3>Horário de cada dia</h3><button className="btn sm" onClick={() => setH(JSON.parse(JSON.stringify(p.horarios)))}>Editar</button></div><Lock />
         <div className="tablewrap"><table className="svcs"><thead><tr><th>Dia</th><th>Atendimento</th><th>Pausa</th></tr></thead><tbody>
@@ -357,6 +358,28 @@ function AbaHorarios({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
         : !blkH.length && <p className="muted">Nada bloqueado. Use para feriados, férias ou compromissos.</p>}
     </div>
   </div>;
+}
+
+function RemarcacaoCard({ p }: { p: Fornecedor }) {
+  const app = useApp();
+  const [rem, setRem] = useState<{ permite: boolean; horas: number } | null>(null);
+  const hs = [1, 2, 3, 6, 12, 24, 48, 72];
+  return <>
+    {rem ? (
+      <div className="card stack"><h3>Editar remarcação</h3>
+        <div className="opts">
+          <label className={rem.permite ? "on" : ""}><input type="radio" name="rm" checked={rem.permite} onChange={() => setRem({ ...rem, permite: true })} /><span><b>Permitir que o cliente remarque</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>O cliente muda o dia ou o horário pelo app, dentro do prazo.</span></span></label>
+          <label className={!rem.permite ? "on" : ""}><input type="radio" name="rm" checked={!rem.permite} onChange={() => setRem({ ...rem, permite: false })} /><span><b>Não permitir</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>Só você remarca. O cliente pode falar com você pelo WhatsApp.</span></span></label></div>
+        <label className="field" style={{ maxWidth: 320 }}><span>Prazo limite para remarcar</span><select value={rem.horas} onChange={(e) => setRem({ ...rem, horas: Number(e.target.value) })}>{hs.map((h) => <option key={h} value={h}>Até {h} {h === 1 ? "hora" : "horas"} antes do horário</option>)}</select></label>
+        <div className="row"><button className="btn primary" onClick={async () => { if (await salvarForn(app, p.id, { rem_permite: rem.permite, rem_horas: rem.horas }, "Regra de remarcação salva.")) setRem(null); }}>Salvar</button><button className="btn" onClick={() => setRem(null)}>Cancelar</button></div>
+      </div>
+    ) : (
+      <div className="card stack"><div className="secthead"><h3>Remarcação pelo cliente</h3><button className="btn sm" onClick={() => setRem({ permite: p.rem_permite, horas: p.rem_horas })}>Editar</button></div><Lock />
+        <dl className="view"><dt>Remarcar pelo app</dt><dd>{p.rem_permite ? "Permitido" : "Não permitido"}</dd>{p.rem_permite && <><dt>Prazo limite</dt><dd>Até {p.rem_horas} {p.rem_horas === 1 ? "hora" : "horas"} antes do horário</dd></>}</dl>
+        <p className="muted" style={{ fontSize: ".82rem" }}>Você, como profissional, pode remarcar qualquer reserva a qualquer momento.</p>
+      </div>
+    )}
+  </>;
 }
 
 function IntervaloCard({ p }: { p: Fornecedor }) {
@@ -400,7 +423,6 @@ function IntervaloCard({ p }: { p: Fornecedor }) {
 function AbaPagamento({ p }: { p: Fornecedor }) {
   const app = useApp();
   const [d, setD] = useState<{ modo: PagModo; pct: number; pix: string } | null>(null);
-  const [rem, setRem] = useState<{ permite: boolean; horas: number } | null>(null);
   const [erroPag, setErroPag] = useState("");
   const editarPag = (v: typeof d) => { setErroPag(""); setD(v); };
   async function salvarPag() {
@@ -411,7 +433,6 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
     if (await salvarForn(app, p.id, { pag_modo: d.modo, pag_percentual: d.modo === "integral" ? 100 : d.modo === "parcial" ? d.pct : p.pag_percentual, pix: d.pix.trim() }, "Regra de pagamento salva.")) setD(null);
   }
   const o = (v: PagModo, t: string, sub: string) => <label className={d!.modo === v ? "on" : ""}><input type="radio" name="pg-modo" checked={d!.modo === v} onChange={() => editarPag({ ...d!, modo: v })} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{sub}</span></span></label>;
-  const hs = [1, 2, 3, 6, 12, 24, 48, 72];
   return <>
     {d ? (
       <div className="card stack" style={{ maxWidth: 680 }}><h3>Editar confirmação e pagamento</h3>
@@ -428,20 +449,6 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
         <dl className="view"><dt>Regra</dt><dd>{pagTexto(p)}</dd>{p.pag_modo !== "nenhum" && <><dt>Chave Pix</dt><dd>{p.pix || <span className="muted">Não informada</span>}</dd></>}</dl>
         {p.pag_modo !== "nenhum" && <p className="muted" style={{ fontSize: ".85rem" }}>Enquanto o pagamento não é feito, o horário fica reservado e aparece como &quot;Aguardando pagamento&quot;. Você também pode confirmar manualmente um pagamento recebido por fora.</p>}
         <p className="muted" style={{ fontSize: ".82rem" }}>Nesta versão o pagamento é simulado. Na próxima etapa ele passa a ser feito por Pix, com confirmação automática.</p>
-      </div>
-    )}
-    {rem ? (
-      <div className="card stack" style={{ maxWidth: 680, marginTop: 16 }}><h3>Editar remarcação</h3>
-        <div className="opts">
-          <label className={rem.permite ? "on" : ""}><input type="radio" name="rm" checked={rem.permite} onChange={() => setRem({ ...rem, permite: true })} /><span><b>Permitir que o cliente remarque</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>O cliente muda o dia ou o horário pelo app, dentro do prazo.</span></span></label>
-          <label className={!rem.permite ? "on" : ""}><input type="radio" name="rm" checked={!rem.permite} onChange={() => setRem({ ...rem, permite: false })} /><span><b>Não permitir</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>Só você remarca. O cliente pode falar com você pelo WhatsApp.</span></span></label></div>
-        <label className="field" style={{ maxWidth: 320 }}><span>Prazo limite para remarcar</span><select value={rem.horas} onChange={(e) => setRem({ ...rem, horas: Number(e.target.value) })}>{hs.map((h) => <option key={h} value={h}>Até {h} {h === 1 ? "hora" : "horas"} antes do horário</option>)}</select></label>
-        <div className="row"><button className="btn primary" onClick={async () => { if (await salvarForn(app, p.id, { rem_permite: rem.permite, rem_horas: rem.horas }, "Regra de remarcação salva.")) setRem(null); }}>Salvar</button><button className="btn" onClick={() => setRem(null)}>Cancelar</button></div>
-      </div>
-    ) : (
-      <div className="card stack" style={{ maxWidth: 680, marginTop: 16 }}><div className="secthead"><h3>Remarcação pelo cliente</h3><button className="btn sm" onClick={() => setRem({ permite: p.rem_permite, horas: p.rem_horas })}>Editar</button></div><Lock />
-        <dl className="view"><dt>Remarcar pelo app</dt><dd>{p.rem_permite ? "Permitido" : "Não permitido"}</dd>{p.rem_permite && <><dt>Prazo limite</dt><dd>Até {p.rem_horas} {p.rem_horas === 1 ? "hora" : "horas"} antes do horário</dd></>}</dl>
-        <p className="muted" style={{ fontSize: ".82rem" }}>Você, como profissional, pode remarcar qualquer reserva a qualquer momento.</p>
       </div>
     )}
   </>;

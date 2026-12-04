@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { colorOf, initials, waUrl, digits } from "@/lib/formato";
-import { AUTO, GLOGO, LOCKSVG, MOON, SUN, WALOGO } from "./icones";
+import { AUTO, LOCKSVG, MOON, SUN, WALOGO } from "./icones";
 import { DIAS, MESES, MESES_LONG } from "@/lib/constantes";
 import { addDays, dow, fmtDate, iso, parse, today } from "@/lib/datas";
 import type { Tema } from "@/lib/tipos";
@@ -155,16 +155,6 @@ export function TemaCard({ tema, setTema }: { tema: Tema; setTema: (t: Tema) => 
 
 /** Etapa 2: a conexão real com a Google Agenda entra aqui */
 export { GoogleAgendaCard } from "./GoogleAgenda";
-
-/** Etapa 2: a conexão real com o Perfil da Empresa no Google entra aqui */
-export function GoogleEmpresaCard() {
-  return (
-    <div className="card stack"><div className="secthead"><h3>Google Empresas</h3><span className="soon">Em breve</span></div>
-      <p className="muted" style={{ fontSize: ".9rem" }}>Em breve você vai poder conectar o Perfil da Empresa no Google (o antigo Google Meu Negócio) para manter seus dados iguais nos dois lugares e receber agendamentos de quem encontra você no Google Maps.</p>
-      <button className="btn" disabled><Ico svg={GLOGO} />Conectar ao Google Empresas</button>
-    </div>
-  );
-}
 
 export function Carregando({ texto = "Carregando…" }: { texto?: string }) {
   return <div className="loading">{texto}</div>;

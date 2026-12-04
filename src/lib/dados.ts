@@ -114,3 +114,10 @@ function reduzir(file: File, max: number): Promise<Blob> {
     im.src = url;
   });
 }
+
+/** quantos profissionais e clientes estão cadastrados (para o convite da busca) */
+export async function numerosComunidade(): Promise<{ profissionais: number; clientes: number } | null> {
+  const { data, error } = await supa().rpc("numeros_comunidade");
+  if (error || !data) return null;
+  return { profissionais: Number(data.profissionais) || 0, clientes: Number(data.clientes) || 0 };
+}

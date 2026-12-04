@@ -268,7 +268,7 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
               clientes.length ? (
                 <select aria-label="Cliente cadastrado" value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
                   <option value="" disabled>Escolha o cliente</option>
-                  {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome} · {c.telefone}</option>)}
+                  {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
                 </select>
               ) : <p className="muted" style={{ fontSize: ".85rem" }}>Os clientes que agendarem pelo app aparecem aqui. Por enquanto, use “Cliente sem cadastro”.</p>
             ) : (

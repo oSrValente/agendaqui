@@ -22,7 +22,7 @@ const partes = nomeEnv ? dividir(nomeEnv) : padrao;
 export const MARCA = {
   nome: nomeEnv || padrao.parte1 + padrao.parte2,
   ...partes,
-  descricao: "Agendamento online com profissionais da sua cidade.",
+  descricao: "Agendamento online facilitando a sua vida.",
   site: "https://agendaqui.me",
   contato: (process.env.NEXT_PUBLIC_APP_CONTATO || "ricardirick@gmail.com").trim(),
 };

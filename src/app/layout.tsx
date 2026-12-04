@@ -13,6 +13,9 @@ const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["500"], variable: "--
 export const metadata: Metadata = {
   title: { default: MARCA.nome, template: `%s · ${MARCA.nome}` },
   description: MARCA.descricao,
+  metadataBase: new URL(MARCA.site),
+  openGraph: { type: "website", siteName: MARCA.nome, title: MARCA.nome, description: MARCA.descricao, locale: "pt_BR", url: MARCA.site },
+  twitter: { card: "summary_large_image", title: MARCA.nome, description: MARCA.descricao },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 

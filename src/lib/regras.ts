@@ -42,12 +42,16 @@ export function nextFree(p: Fornecedor, dur: number, ocupados: Ocupado[], per = 
   for (let i = 0; i < 60; i++) { const d = addDays(today(), i); const s = slots(p, d, dur, ocupados).filter((t) => inPeriod(t, per)); if (s.length) return { date: d, times: s }; }
   return null;
 }
+/** Pix simulado ("Já paguei")? Vem da tabela config; com o Pix de verdade, só cobra antes quem tem conta de recebimento. */
+let pixSimulado = true;
+export const definirPixSimulado = (v: boolean) => { pixSimulado = v; };
 export function exigido(p: Fornecedor, preco: number) {
+  if (!p.recebe_pix && !pixSimulado) return 0;
   if (p.pag_modo === "integral") return Number(preco);
   if (p.pag_modo === "parcial") return Math.round(Number(preco) * p.pag_percentual) / 100;
   return 0;
 }
-export const pagTexto = (p: Fornecedor) => p.pag_modo === "integral" ? "Confirmação após pagamento integral" : p.pag_modo === "parcial" ? `Confirmação após sinal de ${p.pag_percentual}%` : "Confirmação imediata, paga no local";
+export const pagTexto = (p: Fornecedor) => !p.recebe_pix && !pixSimulado ? "Confirmação imediata, paga no local" : p.pag_modo === "integral" ? "Confirmação após pagamento integral" : p.pag_modo === "parcial" ? `Confirmação após sinal de ${p.pag_percentual}%` : "Confirmação imediata, paga no local";
 export const remTexto = (p: Fornecedor) => p.rem_permite ? `Remarcação pelo app até ${p.rem_horas}h antes do horário` : "Este profissional não permite remarcar pelo app";
 export function podeRemarcar(b: Reserva, p: Fornecedor): { ok: boolean; msg?: string } {
   if (!p.rem_permite) return { ok: false, msg: "Este profissional não permite remarcar pelo app. Fale com ele pelo WhatsApp." };

@@ -1,37 +1,86 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "./App";
-import { rpc } from "@/lib/dados";
+import { avisarGoogle, rpc } from "@/lib/dados";
 import { fmtDate, hhmm } from "@/lib/datas";
 import { brl, msgErro } from "@/lib/formato";
 import { vivo } from "@/lib/regras";
 import type { Fornecedor, Reserva } from "@/lib/tipos";
 
+type Cobranca = { id: string; valor: number; copia_cola: string; qr: string; teste?: boolean };
+
 /**
- * Etapa 1: Pix simulado (o cliente toca em "Já paguei").
- * Etapa 2: gerar a cobrança Pix de verdade e confirmar pelo aviso automático do banco.
+ * Pagamento do agendamento.
+ * - Profissional com conta de recebimento: Pix de verdade pelo Asaas, confirmado sozinho quando o dinheiro cai.
+ * - Senão (enquanto o Pix simulado estiver ligado): botão "Já paguei".
  */
 export function ModalPagar({ r, f, fechar, restam = 0 }: { r: Reserva; f: Fornecedor; fechar: () => void; restam?: number }) {
   const app = useApp();
-  const [env, setEnv] = useState(false);
   const exp = r.expira_em ? new Date(r.expira_em).getTime() : Date.now();
-  const code = "00020126580014BR.GOV.BCB.PIX0136" + (f.pix || "pix").replace(/\W/g, "").slice(0, 20) + "5204000053039865406" + r.exigido.toFixed(2) + "5802BR5925" + "AGENDAMENTO".slice(0, 25) + "6009FORTALEZA62070503***6304" + r.id.slice(-4).toUpperCase();
+  const [cob, setCob] = useState<Cobranca | null>(null);
+  const [simulado, setSimulado] = useState(!f.recebe_pix);
+  const [erro, setErro] = useState("");
+  const [env, setEnv] = useState(false);
+  const acabou = useRef(false);
+
+  const gerar = useCallback(async () => {
+    setErro("");
+    try {
+      const res = await fetch("/api/pix/cobrar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reserva: r.id }) });
+      const j = await res.json().catch(() => ({}));
+      if (j.simulado) { setSimulado(true); return; }
+      if (!res.ok || !j.copia_cola) { setErro(j.erro || "Não foi possível gerar o Pix agora. Tente de novo."); return; }
+      setCob(j as Cobranca);
+    } catch { setErro("Sem conexão. Tente de novo."); }
+  }, [r.id]);
+  useEffect(() => { if (f.recebe_pix) gerar(); }, [f.recebe_pix, gerar]);
+
+  const confirmado = useCallback(async () => {
+    if (acabou.current) return; acabou.current = true;
+    avisarGoogle(r.id);
+    fechar(); await app.recarregar();
+    if (restam) { app.toast(`Pago. Falta${restam > 1 ? "m" : ""} ${restam} para pagar.`); return; }
+    app.aviso("Agendamento confirmado", `Pagamento recebido. ${r.servico} em ${fmtDate(r.data)} às ${r.hora} está garantido.`);
+  }, [app, fechar, r, restam]);
+
+  const conferir = useCallback(async (avisar: boolean) => {
+    if (!cob) return;
+    try {
+      const j = await (await fetch(`/api/pix/status?c=${encodeURIComponent(cob.id)}`, { cache: "no-store" })).json();
+      if (j.status === "paga") { await confirmado(); return; }
+      if (j.status === "devolvida") {
+        acabou.current = true; fechar(); await app.recarregar();
+        app.aviso("Horário não está mais livre", "Seu Pix chegou depois do prazo e o horário já foi ocupado. O valor foi devolvido para a sua conta.");
+        return;
+      }
+      if (avisar) app.toast("Ainda não recebemos o Pix. Assim que cair, o agendamento é confirmado sozinho.");
+    } catch { if (avisar) app.toast("Sem conexão. Tente de novo."); }
+  }, [cob, confirmado, fechar, app]);
+
+  // pergunta a cada 4 segundos se o Pix já caiu
+  useEffect(() => {
+    if (!cob) return;
+    const iv = setInterval(() => conferir(false), 4000);
+    return () => clearInterval(iv);
+  }, [cob, conferir]);
 
   const depois = () => { fechar(); if (vivo(r)) app.toast(`Você tem até ${hhmm(exp)} para pagar${restam ? " cada horário" : ""}. Depois disso o horário é liberado.`); };
-  async function pago() {
+
+  async function pagoSimulado() {
     setEnv(true);
-    try {
-      await rpc("informar_pagamento", { p_reserva: r.id });
-      fechar(); await app.recarregar();
-      if (restam) { app.toast(`Pago. Falta${restam > 1 ? "m" : ""} ${restam} para pagar.`); return; }
-      app.aviso("Agendamento confirmado", `Pagamento recebido. ${r.servico} em ${fmtDate(r.data)} às ${r.hora} está garantido.`);
-    } catch (e) { fechar(); await app.recarregar(); app.toast(msgErro(e)); }
+    try { await rpc("informar_pagamento", { p_reserva: r.id }); await confirmado(); }
+    catch (e) { fechar(); await app.recarregar(); app.toast(msgErro(e)); }
     finally { setEnv(false); }
   }
+  async function jaPaguei() { setEnv(true); await conferir(true); setEnv(false); }
+
+  const codigo = simulado ? "Pagamento simulado nesta versão" : cob?.copia_cola || "";
   function copiar() {
     const ok = () => app.toast("Código Pix copiado.");
-    try { navigator.clipboard.writeText(code).then(ok, () => app.toast("Selecione e copie o código.")); } catch { app.toast("Selecione e copie o código."); }
+    try { navigator.clipboard.writeText(codigo).then(ok, () => app.toast("Selecione e copie o código.")); } catch { app.toast("Selecione e copie o código."); }
   }
+  const valor = cob?.valor ?? r.exigido - r.pago;
+
   return (
     <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) depois(); }}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="pTitle">
@@ -41,16 +90,36 @@ export function ModalPagar({ r, f, fechar, restam = 0 }: { r: Reserva; f: Fornec
         </div>
         <p>{r.servico} · {fmtDate(r.data)}, {r.hora}</p>
         <div className="card" style={{ background: "var(--surface-2)", border: 0, padding: 12 }}>
-          <div className="row" style={{ justifyContent: "space-between" }}><span>{r.exigido < r.preco ? "Sinal a pagar agora" : "Valor a pagar agora"}</span><b className="price" style={{ fontSize: "1.2rem" }}>{brl(r.exigido)}</b></div>
+          <div className="row" style={{ justifyContent: "space-between" }}><span>{r.exigido < r.preco ? "Sinal a pagar agora" : "Valor a pagar agora"}</span><b className="price" style={{ fontSize: "1.2rem" }}>{brl(valor)}</b></div>
           {r.exigido < r.preco && <div className="muted" style={{ fontSize: ".85rem" }}>Restante de {brl(r.preco - r.exigido)} no local.</div>}
         </div>
         <div className="payinfo"><span>Seu horário fica guardado até <b>{hhmm(exp)}</b>. Se o pagamento não for confirmado até lá, o horário volta a ficar livre para outras pessoas.</span></div>
-        <div className="field"><span>Pix copia e cola</span><div className="pix">{code}</div></div>
-        <div className="row"><button className="btn" onClick={copiar}>Copiar código</button><span className="muted" style={{ fontSize: ".82rem" }}>Pagamento simulado nesta versão. O Pix de verdade entra na próxima etapa.</span></div>
-        <div className="row" style={{ justifyContent: "flex-end" }}>
-          <button className="btn" onClick={depois}>Pagar depois</button>
-          <button className="btn primary" onClick={pago} disabled={env}>{env ? "Confirmando…" : "Já paguei"}</button>
-        </div>
+
+        {simulado ? <>
+          <div className="row"><span className="muted" style={{ fontSize: ".82rem" }}>Pagamento simulado: este profissional ainda não liga o Pix automático. Toque em &quot;Já paguei&quot; para confirmar.</span></div>
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <button className="btn" onClick={depois}>Pagar depois</button>
+            <button className="btn primary" onClick={pagoSimulado} disabled={env}>{env ? "Confirmando…" : "Já paguei"}</button>
+          </div>
+        </> : erro ? <>
+          <div className="errbox" role="alert">{erro}</div>
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <button className="btn" onClick={depois}>Pagar depois</button>
+            <button className="btn primary" onClick={gerar}>Tentar de novo</button>
+          </div>
+        </> : !cob ? <p className="muted">Gerando o Pix…</p> : <>
+          {cob.teste && <div className="errbox">Modo de teste do Asaas: este Pix não cobra dinheiro de verdade.</div>}
+          {cob.qr && <div style={{ textAlign: "center" }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`data:image/png;base64,${cob.qr}`} alt="QR Code do Pix" width={200} height={200} style={{ background: "#fff", borderRadius: 8, padding: 6 }} /></div>}
+          <div className="field"><span>Pix copia e cola</span><div className="pix">{cob.copia_cola}</div></div>
+          <div className="row"><button className="btn" onClick={copiar}>Copiar código</button>
+            <span className="muted" style={{ fontSize: ".82rem" }}>Pague no app do seu banco. A confirmação chega sozinha em alguns segundos.</span></div>
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <button className="btn" onClick={depois}>Pagar depois</button>
+            <button className="btn primary" onClick={jaPaguei} disabled={env}>{env ? "Conferindo…" : "Já paguei"}</button>
+          </div>
+        </>}
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useApp } from "@/components/App";
 import { Avatar, Carregando, GoogleAgendaCard, Ico, Lock, TemaCard, WaBtn } from "@/components/ui";
 import { GLOGO } from "@/components/icones";
+import { MARCA } from "@/config/marca";
 import { useRecorte } from "@/components/Recorte";
 import { apagarFoto, perfisPorIds, reservasDoFornecedor, rpc, subirFoto } from "@/lib/dados";
 import { addDays, fmtBR, fmtDate, toHM, toMin, today } from "@/lib/datas";
@@ -428,7 +429,6 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
   async function salvarPag() {
     if (!d) return;
     if (d.modo === "parcial" && !(d.pct >= 5 && d.pct <= 95)) { setErroPag("O sinal precisa ficar entre 5% e 95%."); return; }
-    if (d.modo !== "nenhum" && !d.pix.trim()) { setErroPag("Informe a chave Pix para receber os pagamentos."); return; }
     setErroPag("");
     if (await salvarForn(app, p.id, { pag_modo: d.modo, pag_percentual: d.modo === "integral" ? 100 : d.modo === "parcial" ? d.pct : p.pag_percentual, pix: d.pix.trim() }, "Regra de pagamento salva.")) setD(null);
   }
@@ -440,18 +440,77 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
           {o("parcial", "Confirmar após sinal (pagamento parcial)", "O horário fica reservado e só é confirmado depois que o cliente paga uma parte do valor.")}
           {o("integral", "Confirmar após pagamento integral", "O cliente paga o valor total para confirmar o horário.")}</div>
         {d.modo === "parcial" && <label className="field" style={{ maxWidth: 220 }}><span>Percentual do sinal (%)</span><input type="number" min="5" max="95" step="5" value={d.pct} onChange={(e) => editarPag({ ...d, pct: Number(e.target.value) })} /></label>}
-        {d.modo !== "nenhum" && <label className="field"><span>Chave Pix para receber</span><input value={d.pix} onChange={(e) => editarPag({ ...d, pix: e.target.value })} aria-invalid={!!erroPag && !d.pix.trim()} placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória" /></label>}
+        {d.modo !== "nenhum" && !p.recebe_pix && <p className="muted" style={{ fontSize: ".85rem" }}>Para cobrar antes pelo Pix, crie também sua conta de recebimento logo abaixo.</p>}
         {erroPag && <div className="errbox" role="alert">{erroPag}</div>}
         <div className="row"><button className="btn primary" onClick={salvarPag}>Salvar</button><button className="btn" onClick={() => editarPag(null)}>Cancelar</button></div>
       </div>
     ) : (
       <div className="card stack" style={{ maxWidth: 680 }}><div className="secthead"><h3>Confirmação e pagamento</h3><button className="btn sm" onClick={() => setD({ modo: p.pag_modo, pct: p.pag_percentual === 100 ? 30 : p.pag_percentual, pix: p.pix })}>Editar</button></div><Lock />
-        <dl className="view"><dt>Regra</dt><dd>{pagTexto(p)}</dd>{p.pag_modo !== "nenhum" && <><dt>Chave Pix</dt><dd>{p.pix || <span className="muted">Não informada</span>}</dd></>}</dl>
+        <dl className="view"><dt>Regra</dt><dd>{pagTexto(p)}</dd></dl>
         {p.pag_modo !== "nenhum" && <p className="muted" style={{ fontSize: ".85rem" }}>Enquanto o pagamento não é feito, o horário fica reservado e aparece como &quot;Aguardando pagamento&quot;. Você também pode confirmar manualmente um pagamento recebido por fora.</p>}
-        <p className="muted" style={{ fontSize: ".82rem" }}>Nesta versão o pagamento é simulado. Na próxima etapa ele passa a ser feito por Pix, com confirmação automática.</p>
       </div>
     )}
+    <ContaRecebimento p={p} />
   </>;
+}
+
+/** conta Asaas do profissional: é para onde vai o dinheiro dos Pix (subconta da conta do AgendAqui) */
+function ContaRecebimento({ p }: { p: Fornecedor }) {
+  const app = useApp();
+  const pj = (app.privado?.cpf || "").length === 14;
+  const [st, setSt] = useState<{ ligado: boolean; teste: boolean } | null>(null);
+  const [rec, setRec] = useState<{ email: string } | null>(null);
+  const [abrir, setAbrir] = useState(false);
+  const [env, setEnv] = useState(false);
+  const [erro, setErro] = useState("");
+  const [d, setD] = useState({ nome: "", email: app.perfil?.email || "", nascimento: app.privado?.nascimento || "", tipo: "MEI", renda: "", cep: "", endereco: "", numero: "", complemento: "", bairro: "" });
+  useEffect(() => {
+    fetch("/api/asaas/conta").then((r) => r.json()).then(setSt).catch(() => setSt({ ligado: false, teste: false }));
+    supa().from("recebimentos").select("email").eq("fornecedor_id", p.id).maybeSingle().then(({ data }: { data: { email: string } | null }) => setRec(data));
+  }, [p.id, p.recebe_pix]);
+  const campo = (k: keyof typeof d, rot: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) =>
+    <label className="field"><span>{rot}</span><input value={d[k]} onChange={(e) => setD({ ...d, [k]: e.target.value })} {...extra} /></label>;
+  async function buscarCep(v: string) {
+    const c = digits(v); if (c.length !== 8) return;
+    try { const j = await (await fetch(`https://viacep.com.br/ws/${c}/json/`)).json(); if (!j.erro) setD((x) => ({ ...x, endereco: x.endereco || j.logradouro || "", bairro: x.bairro || j.bairro || "" })); } catch { /* digita à mão */ }
+  }
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault(); if (env) return; setErro(""); setEnv(true);
+    try {
+      const r = await fetch("/api/asaas/conta", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErro(j.erro || "Não foi possível criar a conta agora."); return; }
+      setAbrir(false); await app.recarregar();
+      app.aviso("Conta de recebimento criada", `O Asaas vai mandar um e-mail para ${j.email} para você criar a senha e enviar seus documentos. É lá que você vê e saca o dinheiro dos Pix.`);
+    } catch { setErro("Sem conexão. Tente de novo."); } finally { setEnv(false); }
+  }
+  if (!st) return null;
+  if (!st.ligado) return <div className="card stack" style={{ maxWidth: 680 }}><h3>Receber pelo Pix</h3>
+    <p className="muted" style={{ fontSize: ".85rem" }}>Nesta versão o pagamento é simulado. Em breve você poderá receber por Pix, com confirmação automática.</p></div>;
+  if (p.recebe_pix) return <div className="card stack" style={{ maxWidth: 680 }}><h3>Receber pelo Pix</h3>
+    <p>✓ Conta de recebimento ativa{st.teste ? " (modo de teste)" : ""}. Os Pix dos seus clientes caem na sua conta Asaas e o agendamento é confirmado sozinho.</p>
+    <p className="muted" style={{ fontSize: ".85rem" }}>Para ver o saldo e sacar, entre em asaas.com com o e-mail {rec?.email || "que você cadastrou"}. Se ainda não criou a senha, procure o e-mail do Asaas (veja também o spam). A taxa do Asaas sai de cada Pix recebido.</p></div>;
+  return <div className="card stack" style={{ maxWidth: 680 }}><h3>Receber pelo Pix</h3>
+    <p className="muted" style={{ fontSize: ".85rem" }}>Para cobrar sinal ou pagamento antecipado, crie sua conta de recebimento. O dinheiro dos Pix cai direto nela e o agendamento é confirmado sozinho quando o cliente paga. Enquanto não tiver a conta, seus clientes pagam no local.</p>
+    {!abrir ? <div className="row"><button className="btn primary" onClick={() => setAbrir(true)}>Criar conta de recebimento</button></div> : (
+      <form className="stack" onSubmit={enviar}>
+        <p className="muted" style={{ fontSize: ".82rem" }}>A conta é aberta no Asaas, parceiro de pagamentos do {MARCA.nome}, no seu {pj ? "CNPJ" : "CPF"} cadastrado.</p>
+        {campo("nome", pj ? "Nome da empresa (como no CNPJ)" : "Seu nome completo", { placeholder: pj ? p.nome : app.perfil?.nome || "" })}
+        {campo("email", "E-mail para entrar no Asaas", { type: "email", required: true })}
+        {pj
+          ? <label className="field"><span>Tipo da empresa</span><select value={d.tipo} onChange={(e) => setD({ ...d, tipo: e.target.value })}>
+              <option value="MEI">MEI</option><option value="LIMITED">Limitada (LTDA)</option><option value="INDIVIDUAL">Empresário individual</option><option value="ASSOCIATION">Associação</option></select></label>
+          : campo("nascimento", "Data de nascimento", { type: "date", required: true })}
+        {campo("renda", pj ? "Faturamento mensal aproximado (R$)" : "Renda mensal aproximada (R$)", { inputMode: "decimal", required: true })}
+        {campo("cep", "CEP", { inputMode: "numeric", required: true, onBlur: (e) => buscarCep(e.target.value) })}
+        {campo("endereco", "Endereço (rua)", { required: true })}
+        <div className="row" style={{ gap: 8 }}>{campo("numero", "Número", { required: true })}{campo("complemento", "Complemento")}</div>
+        {campo("bairro", "Bairro", { required: true })}
+        {erro && <div className="errbox" role="alert">{erro}</div>}
+        <div className="row"><button className="btn primary" disabled={env}>{env ? "Criando…" : "Criar conta"}</button><button type="button" className="btn" onClick={() => setAbrir(false)}>Cancelar</button></div>
+      </form>
+    )}
+  </div>;
 }
 
 function AbaFotos({ p }: { p: Fornecedor }) {

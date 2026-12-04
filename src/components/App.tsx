@@ -5,6 +5,7 @@ import { supa } from "@/lib/supabase/client";
 import type { Fornecedor, Perfil, PerfilPrivado, Reserva, Tema } from "@/lib/tipos";
 import { fornecedorPorId } from "@/lib/dados";
 import { msgErro } from "@/lib/formato";
+import { definirPixSimulado } from "@/lib/regras";
 import { ModalAgendar, type AgendarOpts } from "./ModalAgendar";
 import { ModalPagar } from "./ModalPagar";
 import { Lightbox } from "./Lightbox";
@@ -74,6 +75,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const aviso = useCallback((titulo: string, texto: string, extra?: AvisoExtra) => { setToastMsg(null); setAviso({ titulo, texto, extra }); }, []);
 
   const carregar = useCallback(async () => {
+    const { data: cfg } = await supa().from("config").select("valor").eq("chave", "pagamento_simulado").maybeSingle();
+    if (cfg) definirPixSimulado(cfg.valor !== false && cfg.valor !== "false");
     const { data: { user } } = await supa().auth.getUser();
     if (!user) { setS({ carregando: false, uid: null, email: null, perfil: null, privado: null, fornecedor: null, precisaCompletar: false }); return; }
     const [p, pv, f] = await Promise.all([

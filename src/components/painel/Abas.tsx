@@ -183,7 +183,7 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
   );
   return (
     <div className="card stack"><div className="secthead"><h3>Serviços e preços</h3>
-      <div className="row"><button className="btn sm primary" onClick={() => setJanela("salvar")}>+ Adicionar serviço</button><button className="btn sm" onClick={() => setDraft(p.servicos.map((s) => ({ ...s })))}>Editar serviços</button></div></div><Lock />
+      <div className="row"><button className="btn sm primary" onClick={() => setJanela("salvar")}>+ Adicionar serviço</button><button className="btn sm" onClick={() => setDraft(p.servicos.map((s) => ({ ...s })))}>Editar serviços</button></div></div>
       {!p.servicos.length ? <div className="empty">Nenhum serviço cadastrado ainda. Clique em <b>+ Adicionar serviço</b> para criar o primeiro, com nome, duração e preço (ou preço a combinar).</div> : (
         <>{p.servicos.length > 1 && <p className="muted" style={{ fontSize: ".85rem", margin: 0 }}>Segure em <b>⠿</b> e arraste para mudar a ordem em que os serviços aparecem.</p>}
         <Arrastavel itens={p.servicos} aoSoltar={reordenar} render={(s, alca) => (
@@ -363,18 +363,23 @@ function IntervaloCard({ p }: { p: Fornecedor }) {
   const app = useApp();
   const mais = p.servicos.length ? p.servicos.reduce((a, b) => (b.duracao < a.duracao ? b : a)) : null;
   const passo = passoAgenda(p), auto = passoAuto(p), ehAuto = p.intervalo_auto !== false;
-  const [ed, setEd] = useState<{ auto: boolean; min: number } | null>(null);
+  const [ed, setEd] = useState<{ online: boolean; auto: boolean; min: number } | null>(null);
   const [env, setEnv] = useState(false);
   async function salvar() {
     if (!ed) return;
     if (!ed.auto && (ed.min < 5 || ed.min > 720)) { app.toast("Escolha um tempo entre 5 minutos e 12 horas."); return; }
     setEnv(true);
-    const ok = await salvarForn(app, p.id, ed.auto ? { intervalo_auto: true } : { intervalo_auto: false, intervalo: ed.min }, "Tempo dos horários salvo.");
+    const campos: Partial<Fornecedor> = { agenda_online: ed.online, ...(ed.auto ? { intervalo_auto: true } : { intervalo_auto: false, intervalo: ed.min }) };
+    const ok = await salvarForn(app, p.id, campos, ed.online ? "Agendamento salvo. Os clientes podem agendar pelo site." : "Agendamento salvo. Os clientes vão ser levados para o seu WhatsApp.");
     setEnv(false); if (ok) setEd(null);
   }
   const ex = (x: number) => <>Ex.: com horários a cada {fmtDur(x)}, o cliente vê 08:00, {toHM(480 + x)}, {toHM(480 + 2 * x)}…</>;
   if (ed) { const h = Math.floor(ed.min / 60), m = ed.min % 60; return (
-    <div className="card stack"><div className="secthead"><h3>Agendamento</h3></div>
+    <div className="card stack"><div className="secthead"><h3>Editar agendamento</h3></div>
+      <div className="opts">
+        <label className={ed.online ? "on" : ""}><input type="radio" name="ag-online" checked={ed.online} onChange={() => setEd({ ...ed, online: true })} /><span><b>Clientes agendam on-line</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>O cliente escolhe o dia e o horário pelo site.</span></span></label>
+        <label className={!ed.online ? "on" : ""}><input type="radio" name="ag-online" checked={!ed.online} onChange={() => setEd({ ...ed, online: false })} /><span><b>Só pelo WhatsApp</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>Quando o cliente tocar em agendar, ele vê um aviso e vai para a conversa com você no WhatsApp. Você continua marcando os horários na sua agenda.</span></span></label>
+      </div>
       <div className="field"><span>Mostrar horários a cada</span>
         <label className="row" style={{ gap: 6, flexWrap: "nowrap" }}><input type="radio" name="int-modo" checked={ed.auto} onChange={() => setEd({ ...ed, auto: true })} />Igual ao serviço mais rápido ({fmtDur(auto)}{mais ? `, ${mais.nome}` : ""})</label>
         <label className="row" style={{ gap: 6, flexWrap: "nowrap" }}><input type="radio" name="int-modo" checked={!ed.auto} onChange={() => setEd({ ...ed, auto: false })} />Escolher outro tempo</label>
@@ -385,8 +390,9 @@ function IntervaloCard({ p }: { p: Fornecedor }) {
       <div className="row"><button className="btn primary" onClick={salvar} disabled={env}>{env ? "Salvando…" : "Salvar"}</button><button className="btn" onClick={() => setEd(null)}>Cancelar</button></div></div>
   ); }
   return (
-    <div className="card stack"><div className="secthead"><h3>Agendamento</h3><button className="btn sm" onClick={() => setEd({ auto: ehAuto, min: ehAuto ? auto : passo })}>Editar</button></div>
-      <dl className="view"><dt>Horários a cada</dt><dd>{fmtDur(passo)}</dd></dl>
+    <div className="card stack"><div className="secthead"><h3>Agendamento</h3><button className="btn sm" onClick={() => setEd({ online: p.agenda_online, auto: ehAuto, min: ehAuto ? auto : passo })}>Editar</button></div>
+      <dl className="view"><dt>Como o cliente agenda</dt><dd>{p.agenda_online ? "On-line, pelo site" : "Só pelo WhatsApp"}</dd>
+        <dt>Horários a cada</dt><dd>{fmtDur(passo)}</dd></dl>
       <p className="muted" style={{ fontSize: ".82rem" }}>{ehAuto ? (mais ? <>Igual ao seu serviço mais rápido ({mais.nome}). </> : null) : <>Tempo escolhido por você. </>}{ex(passo)}</p></div>
   );
 }
@@ -406,13 +412,7 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
   }
   const o = (v: PagModo, t: string, sub: string) => <label className={d!.modo === v ? "on" : ""}><input type="radio" name="pg-modo" checked={d!.modo === v} onChange={() => editarPag({ ...d!, modo: v })} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{sub}</span></span></label>;
   const hs = [1, 2, 3, 6, 12, 24, 48, 72];
-  const online = (v: boolean) => salvarForn(app, p.id, { agenda_online: v }, v ? "Pronto: os clientes podem agendar pelo site." : "Pronto: os clientes vão ser levados para o seu WhatsApp para agendar.");
   return <>
-    <div className="card stack" style={{ maxWidth: 680, marginBottom: 16 }}><h3>Agendamento</h3>
-      <div className="opts">
-        <label className={p.agenda_online ? "on" : ""}><input type="radio" name="ag-online" checked={p.agenda_online} onChange={() => online(true)} /><span><b>Clientes agendam on-line</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>O cliente escolhe o dia e o horário pelo site.</span></span></label>
-        <label className={!p.agenda_online ? "on" : ""}><input type="radio" name="ag-online" checked={!p.agenda_online} onChange={() => online(false)} /><span><b>Só pelo WhatsApp</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>Quando o cliente tocar em agendar, ele vê um aviso e vai para a conversa com você no WhatsApp. Você continua marcando os horários na sua agenda.</span></span></label>
-      </div></div>
     {d ? (
       <div className="card stack" style={{ maxWidth: 680 }}><h3>Editar confirmação e pagamento</h3>
         <div className="opts">{o("nenhum", "Confirmar na hora", "A reserva é confirmada assim que o cliente agenda. O pagamento é feito no local.")}

@@ -140,7 +140,7 @@ function Entrar() {
   } else if (aba === "criar" || completar) {
     if (!metodo && !completar) body = <><h2>Criar sua conta</h2><p className="muted">Escolha como quer entrar.</p>{metodos("Continuar")}</>;
     else body = <>
-      <div className="secthead"><h2>Complete seu cadastro</h2>{!completar && <button className="btn sm" onClick={() => setMetodo(null)}>Trocar forma de acesso</button>}</div>
+      <h2>Complete seu cadastro</h2>
       {completar && app.email && <p className="muted" style={{ fontSize: ".88rem" }}>Conta: <b>{app.email}</b></p>}
       <div className="field"><span>Você é</span><div className="seg">
         <label className={f.tipo !== "prof" ? "on" : ""}><input type="radio" name="au-tipo" checked={f.tipo !== "prof"} onChange={() => setF({ ...f, tipo: "cliente" })} />Cliente</label>

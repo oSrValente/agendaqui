@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useApp } from "./App";
 import { Avatar, Ico } from "./ui";
@@ -17,16 +16,15 @@ export function Cabecalho() {
     else if (app.fornecedor) links.push(["/painel", "Agenda"], [`/f/${app.fornecedor.slug}`, <><Avatar id={app.fornecedor.id} nome={app.fornecedor.nome} foto={app.fornecedor.foto} size={22} />{app.fornecedor.nome}</>], ["/", "Buscar"]);
   } else links.push(["/", "Buscar"]);
   const inicio = app.uid && app.perfil ? (app.modoCliente ? "/agenda" : "/painel") : "/";
-  // guarda a última página usada em cada modo, para voltar a ela ao trocar
-  const modoAtual = app.modoCliente ? "cliente" : "fornecedor";
-  useEffect(() => {
-    if (!app.uid || path === "/entrar") return;
-    try { sessionStorage.setItem("pagina:" + modoAtual, path + window.location.search); } catch { /* sem armazenamento */ }
-  }, [path, modoAtual, app.uid]);
+  // ao trocar de modo, continua na mesma página; só as páginas "suas" trocam de par
   const trocar = () => {
     const m = app.modoCliente ? "fornecedor" : "cliente";
-    let volta = ""; try { volta = sessionStorage.getItem("pagina:" + m) || ""; } catch { /* */ }
-    app.setModo(m); router.push(volta || (m === "cliente" ? "/agenda" : "/painel"));
+    const propria = app.fornecedor ? `/f/${app.fornecedor.slug}` : "";
+    let destino = path;
+    if (m === "fornecedor") { if (path === "/perfil" && propria) destino = propria; else if (path === "/agenda") destino = "/painel"; }
+    else { if (propria && path === propria) destino = "/perfil"; else if (path === "/painel") destino = "/agenda"; }
+    app.setModo(m);
+    if (destino !== path) router.push(destino);
     app.toast(m === "cliente" ? "Agora você está usando o app como cliente." : "Agora você está usando o app como profissional.");
   };
   return (

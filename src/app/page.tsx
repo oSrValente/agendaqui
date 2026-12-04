@@ -3,13 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/components/App";
 import { Avatar, Carregando } from "@/components/ui";
-import { buscarFornecedores, ocupados as buscarOcupados } from "@/lib/dados";
+import { buscarFornecedores, numerosComunidade, ocupados as buscarOcupados } from "@/lib/dados";
 import { addDays, fmtDate, today } from "@/lib/datas";
 import { brl, msgErro } from "@/lib/formato";
 import { coverStyle, inPeriod, nextFree, servicoMaisCurto, slots } from "@/lib/regras";
 import { CATS, UFN } from "@/lib/constantes";
 import { useCidades } from "@/lib/cidades";
 import type { Fornecedor, Ocupado } from "@/lib/tipos";
+import { MARCA } from "@/config/marca";
 
 export default function Busca() {
   const app = useApp();
@@ -18,6 +19,8 @@ export default function Busca() {
   const [cat, setCat] = useState(""); const [data, setData] = useState(today()); const [periodo, setPeriodo] = useState("");
   const [lista, setLista] = useState<Fornecedor[] | null>(null);
   const [oc, setOc] = useState<Ocupado[]>([]);
+  const [nums, setNums] = useState<{ profissionais: number; clientes: number } | null | undefined>(undefined);
+  useEffect(() => { numerosComunidade().then(setNums); }, [app.versao]);
   // por padrão a busca começa na cidade e no estado de quem está usando
   const [padrao, setPadrao] = useState(false);
   useEffect(() => {
@@ -101,7 +104,7 @@ export default function Busca() {
           <label className="field"><span>Horário</span><select value={periodo} onChange={(e) => setPeriodo(e.target.value)}><option value="">Qualquer</option><option value="manha">Manhã (até 12h)</option><option value="tarde">Tarde (12h às 18h)</option><option value="noite">Noite (após 18h)</option></select></label>
         </form>
       </section>
-      {!cards ? <Carregando /> : <>
+      {!anyFilter ? <Convite nums={nums} logado={!!app.uid} /> : !cards ? <Carregando /> : <>
         <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}>
           <h2>{cards.length} {cards.length === 1 ? "profissional encontrado" : "profissionais encontrados"}</h2>
           {anyFilter && <button className="btn sm" onClick={() => { setQ(""); setUf(""); setCidade(""); setCat(""); setData(today()); setPeriodo(""); }}>Limpar filtros</button>}
@@ -109,5 +112,32 @@ export default function Busca() {
         {cards.length ? <div className="results">{cards}</div> : <div className="empty">Nenhum profissional com esses filtros. Tente outro dia ou horário, ou limpe os filtros.</div>}
       </>}
     </>
+  );
+}
+
+/** busca sem nenhum filtro: em vez da lista, os números da comunidade e um convite */
+function Convite({ nums, logado }: { nums: { profissionais: number; clientes: number } | null | undefined; logado: boolean }) {
+  if (nums === undefined) return <Carregando />;
+  return (
+    <div className="card convite">
+      {nums && <div className="convite-nums">
+        <div><b>{nums.profissionais.toLocaleString("pt-BR")}</b><span>{nums.profissionais === 1 ? "profissional" : "profissionais"}</span></div>
+        <div><b>{nums.clientes.toLocaleString("pt-BR")}</b><span>{nums.clientes === 1 ? "cliente" : "clientes"}</span></div>
+      </div>}
+      {nums && <p className="muted" style={{ marginBottom: 6 }}>pessoas já cadastradas no {MARCA.nome}</p>}
+      {logado
+        ? <>
+          <h2>Que bom ter você nesta comunidade!</h2>
+          <p className="muted">Use a busca acima para escolher o serviço, a cidade ou o dia e encontrar o seu profissional.</p>
+        </>
+        : <>
+          <h2>Venha fazer parte desta comunidade</h2>
+          <p className="muted">Clientes marcam horário em poucos toques, e profissionais recebem agendamentos online, sem trocar mensagens. É grátis.</p>
+          <div className="row" style={{ gap: 8, justifyContent: "center", marginTop: 14 }}>
+            <Link className="btn primary" href="/entrar?aba=criar">Criar minha conta grátis</Link>
+          </div>
+          <p className="muted" style={{ fontSize: ".85rem", marginTop: 12 }}>Ou use a busca acima para ver os profissionais.</p>
+        </>}
+    </div>
   );
 }

@@ -116,8 +116,9 @@ function reduzir(file: File, max: number): Promise<Blob> {
 }
 
 /** quantos profissionais e clientes estão cadastrados (para o convite da busca) */
-export async function numerosComunidade(): Promise<{ profissionais: number; clientes: number } | null> {
+export type Numeros = { profissionais: number; clientes: number; agendamentos: number | null };
+export async function numerosComunidade(): Promise<Numeros | null> {
   const { data, error } = await supa().rpc("numeros_comunidade");
   if (error || !data) return null;
-  return { profissionais: Number(data.profissionais) || 0, clientes: Number(data.clientes) || 0 };
+  return { profissionais: Number(data.profissionais) || 0, clientes: Number(data.clientes) || 0, agendamentos: data.agendamentos == null ? null : Number(data.agendamentos) || 0 };
 }

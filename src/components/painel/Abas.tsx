@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/components/App";
-import { Avatar, Carregando, GoogleAgendaCard, GoogleEmpresaCard, Ico, Lock, TemaCard, WaBtn } from "@/components/ui";
+import { Avatar, Carregando, GoogleAgendaCard, Ico, Lock, TemaCard, WaBtn } from "@/components/ui";
 import { GLOGO } from "@/components/icones";
 import { useRecorte } from "@/components/Recorte";
 import { apagarFoto, perfisPorIds, reservasDoFornecedor, rpc, subirFoto } from "@/lib/dados";
@@ -627,5 +627,5 @@ function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
         <dt>Descrição</dt><dd style={{ fontWeight: 400 }}>{p.descricao}</dd></dl>
     </div>
   );
-  return <div className="split" style={{ alignItems: "start" }}><div className="stack">{main}<FotoPerfil p={p} /><FotoCapa p={p} /></div><div className="stack"><Valores rs={rs} /><GoogleEmpresaCard /><GoogleAgendaCard /><TemaCard tema={app.tema} setTema={app.setTema} /></div></div>;
+  return <div className="split" style={{ alignItems: "start" }}><div className="stack">{main}<FotoPerfil p={p} /><FotoCapa p={p} /></div><div className="stack"><Valores rs={rs} /><GoogleAgendaCard /><TemaCard tema={app.tema} setTema={app.setTema} /></div></div>;
 }

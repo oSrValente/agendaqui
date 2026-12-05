@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/components/App";
 import { Avatar, Carregando, Ico } from "@/components/ui";
-import { buscarFornecedores, numerosComunidade, ocupados as buscarOcupados } from "@/lib/dados";
+import { buscarFornecedores, numerosComunidade, type Numeros, ocupados as buscarOcupados } from "@/lib/dados";
 import { addDays, fmtDate, today } from "@/lib/datas";
 import { brl, msgErro } from "@/lib/formato";
 import { coverStyle, inPeriod, nextFree, servicoMaisCurto, slots } from "@/lib/regras";
@@ -23,7 +23,7 @@ export default function Busca() {
   const [aberta, setAberta] = useState(false);
   const [lista, setLista] = useState<Fornecedor[] | null>(null);
   const [oc, setOc] = useState<Ocupado[]>([]);
-  const [nums, setNums] = useState<{ profissionais: number; clientes: number } | null | undefined>(undefined);
+  const [nums, setNums] = useState<Numeros | null | undefined>(undefined);
   useEffect(() => { numerosComunidade().then(setNums); }, [app.versao]);
   // por padrão a busca começa na cidade e no estado de quem está usando
   const [padrao, setPadrao] = useState(false);
@@ -130,23 +130,22 @@ export default function Busca() {
 }
 
 /** busca sem nenhum filtro: em vez da lista, os números da comunidade e um convite */
-function Convite({ nums, logado }: { nums: { profissionais: number; clientes: number } | null | undefined; logado: boolean }) {
+function Convite({ nums, logado }: { nums: Numeros | null | undefined; logado: boolean }) {
   if (nums === undefined) return <Carregando />;
+  const N = ({ v }: { v: number }) => <b className="convite-n">{v.toLocaleString("pt-BR")}</b>;
   return (
     <div className="card convite">
-      {nums && <div className="convite-nums">
-        <div><b>{nums.profissionais.toLocaleString("pt-BR")}</b><span>{nums.profissionais === 1 ? "profissional" : "profissionais"}</span></div>
-        <div><b>{nums.clientes.toLocaleString("pt-BR")}</b><span>{nums.clientes === 1 ? "cliente" : "clientes"}</span></div>
-      </div>}
-      {nums && <p className="muted" style={{ marginBottom: 6 }}>pessoas já cadastradas no {MARCA.nome}</p>}
+      {nums && <p className="convite-frase">
+        Já somos <N v={nums.profissionais} /> {nums.profissionais === 1 ? "profissional cadastrado" : "profissionais cadastrados"} e <N v={nums.clientes} /> {nums.clientes === 1 ? "cliente" : "clientes"}
+        {nums.agendamentos != null && <> e já fizemos <N v={nums.agendamentos} /> {nums.agendamentos === 1 ? "agendamento" : "agendamentos"}</>}, facilitando a vida dos nossos usuários.
+      </p>}
       {logado
         ? <>
           <h2>Que bom ter você nesta comunidade!</h2>
           <p className="muted">Use a busca acima para escolher o serviço, a cidade ou o dia e encontrar o seu profissional.</p>
         </>
         : <>
-          <h2>Venha fazer parte desta comunidade</h2>
-          <p className="muted">Clientes marcam horário em poucos toques, e profissionais recebem agendamentos online, sem trocar mensagens. É grátis.</p>
+          <h2>Venha fazer parte dessa comunidade!</h2>
           <div className="row" style={{ gap: 8, justifyContent: "center", marginTop: 14 }}>
             <Link className="btn primary" href="/entrar?aba=criar">Criar minha conta grátis</Link>
           </div>

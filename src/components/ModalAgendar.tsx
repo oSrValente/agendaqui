@@ -231,7 +231,13 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
           digits(f.telefone).length >= 10 ? { acao: { texto: "Mandar mensagem no WhatsApp", href: waUrl(f.telefone, msg), wa: true } } : undefined);
       } else if (r.status === "pendente" && PAGAMENTOS_ATIVOS) { abrirPagamento([num(r)], f); }
       else if (own) { fechar(); avisoProf("Agendamento confirmado", `${nomes} em ${fmtDate(data)} às ${horaOk}`); }
-      else { fechar(); app.aviso("Agendamento confirmado", `${nomes} em ${fmtDate(data)} às ${horaOk}.`); }
+      else {
+        fechar();
+        const pedido = r.status === "pendente";
+        const msg = `Olá! ${pedido ? "Pedi" : "Agendei"} um horário pelo ${MARCA.nome}: ${nomes}, ${fmtDate(data)} às ${horaOk}.${pedido ? " Fico no aguardo da sua confirmação." : " Até lá!"}`;
+        app.aviso(pedido ? "Pedido enviado" : "Agendamento confirmado", `${nomes} em ${fmtDate(data)} às ${horaOk}.${pedido ? ` O horário fica reservado até ${f.nome} confirmar.` : ""} Avise ${f.nome} pelo WhatsApp.`,
+          digits(f.telefone).length >= 10 ? { acao: { texto: "Avisar o profissional no WhatsApp", href: waUrl(f.telefone, msg), wa: true } } : undefined);
+      }
     } catch (e) {
       app.toast(msgErro(e));
       await recarregarOcupados(f.id);
@@ -276,7 +282,11 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
       const msg = `Olá! Pedi horários pelo ${MARCA.nome}: ${lista}. Podemos combinar os detalhes?`;
       app.aviso("Pedido enviado", `${lista}. Os horários ficam reservados até ${f.nome} confirmar. Mande uma mensagem pelo WhatsApp para combinar.`,
         digits(f.telefone).length >= 10 ? { acao: { texto: "Mandar mensagem no WhatsApp", href: waUrl(f.telefone, msg), wa: true } } : undefined);
-    } else app.aviso("Agendamentos confirmados", lista + ".");
+    } else {
+      const msg = `Olá! Agendei pelo ${MARCA.nome}: ${lista}. Até lá!`;
+      app.aviso("Agendamentos confirmados", `${lista}. Avise ${f.nome} pelo WhatsApp.`,
+        digits(f.telefone).length >= 10 ? { acao: { texto: "Avisar o profissional no WhatsApp", href: waUrl(f.telefone, msg), wa: true } } : undefined);
+    }
   }
 
   return (

@@ -8,6 +8,7 @@ import { msgErro } from "@/lib/formato";
 import { ModalAgendar, type AgendarOpts } from "./ModalAgendar";
 import { ModalPagar } from "./ModalPagar";
 import { Lightbox } from "./Lightbox";
+import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 
 type Sessao = {
   carregando: boolean;
@@ -173,7 +174,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     <AppCtx.Provider value={valor}>
       {children}
       {agendarSt && <ModalAgendar opts={agendarSt} fechar={() => setAgendar(null)} abrirPagamento={(rs, f) => { setAgendar(null); setPagar({ r: rs[0], f, fila: rs.slice(1) }); }} />}
-      {pagarSt && <ModalPagar key={pagarSt.r.id} r={pagarSt.r} f={pagarSt.f} restam={pagarSt.fila?.length || 0}
+      {pagarSt && PAGAMENTOS_ATIVOS && <ModalPagar key={pagarSt.r.id} r={pagarSt.r} f={pagarSt.f} restam={pagarSt.fila?.length || 0}
         fechar={() => setPagar(pagarSt.fila?.length ? { r: pagarSt.fila[0], f: pagarSt.f, fila: pagarSt.fila.slice(1) } : null)} />}
       {fotoSt && <Lightbox {...fotoSt} setI={(i) => setFoto({ ...fotoSt, i })} fechar={() => setFoto(null)} />}
       {avisoSt && (

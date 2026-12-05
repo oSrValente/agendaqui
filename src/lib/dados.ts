@@ -1,6 +1,7 @@
 "use client";
 import { supa } from "./supabase/client";
 import type { Fornecedor, Ocupado, Perfil, Reserva } from "./tipos";
+import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 
 const SEL_FORN = "*, servicos(*), portfolio(*)";
 /** quem não entrou na conta não pode ler telefone, endereço, mapa e Pix (o banco recusa) */
@@ -17,6 +18,7 @@ function arrumar(f: Fornecedor): Fornecedor {
   f.port_cats = f.port_cats || [];
   f.categorias = f.categorias?.length ? f.categorias : [f.categoria];
   f.telefone = f.telefone || ""; f.endereco = f.endereco || ""; f.maps_link = f.maps_link || ""; f.pix = f.pix || "";
+  if (!PAGAMENTOS_ATIVOS) f.pag_modo = "nenhum"; // pagamentos pausados: regra guardada no banco, mas não vale
   f.geo_lat = f.geo_lat ?? null; f.geo_lng = f.geo_lng ?? null;
   return f;
 }

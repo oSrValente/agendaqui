@@ -14,6 +14,7 @@ import { DIAS_LONG, ORDEM } from "@/lib/constantes";
 import { MARCA } from "@/config/marca";
 import { ABAS_GESTAO, AbaGestao } from "@/components/painel/Abas";
 import type { Fornecedor, Ocupado } from "@/lib/tipos";
+import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 
 /** no computador (tela larga), o bloco já vem aberto; no celular continua fechado */
 function abrirNoPc(el: HTMLDetailsElement | null) {
@@ -156,7 +157,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
                         : <button className="btn sm primary" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: sv.id })}>Agendar</button>}
                     </div>
                     {op && <div className="svcdet">{sv.descricao && <span className="svcd">{sv.descricao}</span>}<span><b>Duração:</b> {durTxt(sv)}</span>
-                      {comb ? <span><b>Confirmação:</b> pelo profissional, depois de combinar pelo WhatsApp</span> : p.pag_modo === "nenhum" && <span><b>Pagamento:</b> no local, confirmação na hora</span>}
+                      {comb ? <span><b>Confirmação:</b> pelo profissional, depois de combinar pelo WhatsApp</span> : PAGAMENTOS_ATIVOS && p.pag_modo === "nenhum" && <span><b>Pagamento:</b> no local, confirmação na hora</span>}
                       <span><b>Remarcação:</b> {p.rem_permite ? `até ${p.rem_horas}h antes` : "não permitida pelo app"}</span></div>}
                   </div>
                 );
@@ -186,7 +187,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
                   ? <div className="slots">{free.map((h) => <button key={h} className="slot" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: svc.id, data, hora: h })}>{h}</button>)}</div>
                   : <p className="muted" style={{ fontSize: ".88rem" }}>{isOpen(p, data) ? "Sem horários livres neste dia." : "Fechado neste dia."} Escolha outro dia com ponto verde.</p>}
               </div>
-              {!mine && <p className="muted" style={{ fontSize: ".82rem" }}>{pagTexto(p) + ". " + remTexto(p) + "."}</p>}
+              {!mine && <p className="muted" style={{ fontSize: ".82rem" }}>{(PAGAMENTOS_ATIVOS ? pagTexto(p) + ". " : "") + remTexto(p) + "."}</p>}
             </div>
           )}
           </>}

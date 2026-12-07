@@ -114,7 +114,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
   return (
     <>
       {mine ? abas : <Link href="/" className="muted" style={{ fontSize: ".9rem" }}>← Voltar à busca</Link>}
-      {!logado && !semServ && p.agenda_online && <div className="convite"><b>Agende online com {p.nome}.</b> Escolha o serviço e um horário livre. Para confirmar, é só entrar com sua conta Google, grátis.</div>}
+      {!logado && !semServ && p.agenda_online && <div className="aviso-visitante"><b>Agende online com {p.nome}.</b> Escolha o serviço e um horário livre. Para confirmar, é só entrar com sua conta Google, grátis.</div>}
       <div className="cover" style={coverStyle(p)} role="img" aria-label={`Capa de ${p.nome}`} />
       <div className="profile">
         <div className="stack">

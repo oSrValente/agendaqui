@@ -542,3 +542,6 @@ a.pcover{display:block;cursor:pointer}
 .avaliar{display:grid;gap:8px;background:var(--surface-2);border-radius:8px;padding:10px 12px}
 .avaliar textarea{width:100%;min-height:70px;resize:vertical}
 .tavaliar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:0 12px 10px 12px;font-size:.85rem}
+/* link de agendamento do profissional */
+.linkbox input{width:100%;font-family:var(--font-mono),monospace;font-size:.88rem;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink)}
+.convite{background:var(--accent-soft, var(--surface-2));border-radius:10px;padding:10px 14px;font-size:.92rem;margin:8px 0}

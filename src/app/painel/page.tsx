@@ -10,6 +10,7 @@ import { addDays, fmtDate, today } from "@/lib/datas";
 import { brl, msgErro } from "@/lib/formato";
 import { isOpen, isPast, vivo } from "@/lib/regras";
 import type { Fornecedor, Perfil, Reserva } from "@/lib/tipos";
+import { CompartilharLink } from "@/components/CompartilharLink";
 
 export default function Page() { return <Protegido fornecedor><Suspense fallback={<Carregando />}><Painel /></Suspense></Protegido>; }
 
@@ -53,6 +54,7 @@ function Painel() {
           <div><span className="label">Hoje</span><b>{hoje}</b></div><div><span className="label">Próx. 7 dias</span><b>{sem.length}</b></div>
           <div><span className="label">Pendentes</span><b>{pend}</b></div></div></div>
       </div>
+      <div style={{ marginBottom: 16 }}><CompartilharLink p={p} compacto /></div>
       <Semana cont={cont} w={w} setW={setW} />
       <AbaReservas p={p} rs={rs} clis={clis} sel={w.sel} limpar={() => setW({ ...w, sel: null })} />
     </>

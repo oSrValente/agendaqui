@@ -15,12 +15,9 @@ import { MARCA } from "@/config/marca";
 import { ABAS_GESTAO, AbaGestao } from "@/components/painel/Abas";
 import type { Fornecedor, Ocupado } from "@/lib/tipos";
 import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
-<<<<<<< HEAD
 import { CartaoAvaliacoes, Estrelas } from "@/components/Estrelas";
-=======
 import { CompartilharLink } from "@/components/CompartilharLink";
 import { linkAgenda } from "@/lib/link";
->>>>>>> origin/main
 
 /** no computador (tela larga), o bloco já vem aberto; no celular continua fechado */
 function abrirNoPc(el: HTMLDetailsElement | null) {

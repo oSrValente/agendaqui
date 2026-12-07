@@ -5,17 +5,20 @@ import { useApp } from "./App";
 import { Avatar, Ico, WaBtn, fmtDiaCurto } from "./ui";
 import { GCAL } from "./icones";
 import { rpc } from "@/lib/dados";
-import { addDays, fmtDate, hhmm, today, toHM, toMin } from "@/lib/datas";
+import { addDays, fmtDate, hhmm, msAte, today, toHM, toMin } from "@/lib/datas";
 import { brl, digits, msgErro, precoTxt, waUrl } from "@/lib/formato";
 import { MARCA } from "@/config/marca";
 import { isPast, mapsUrl, podeRemarcar, statusReal, vivo } from "@/lib/regras";
 import { PRAZO_MIN } from "@/lib/constantes";
-import type { Fornecedor, Perfil, Reserva } from "@/lib/tipos";
+import type { Avaliacao, Fornecedor, Perfil, Reserva } from "@/lib/tipos";
+import { EscolherEstrelas, Estrelinhas } from "./Estrelas";
 import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 
 /** reserva em forma de barra que expande */
-export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "fornecedor"; f?: Fornecedor; cli?: Perfil }) {
+export function Ticket({ b, ctx, f, cli, av, onAvaliou }: { b: Reserva; ctx: "cliente" | "fornecedor"; f?: Fornecedor; cli?: Perfil; av?: Avaliacao | null; onAvaliou?: (a: Avaliacao | null) => void }) {
   const app = useApp();
+  const [nota, setNota] = useState(av?.nota || 0); const [coment, setComent] = useState(av?.comentario || "");
+  const [editAv, setEditAv] = useState(false); const [envAv, setEnvAv] = useState(false);
   const [open, setOpen] = useState(false);
   const [confCancel, setConfCancel] = useState(false);
   const [env, setEnv] = useState(false);
@@ -28,6 +31,43 @@ export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "forne
   const nome = ctx === "cliente" ? f.nome : nomeCli;
   const dot = cancel || expir ? "bad" : pend && !past ? "warn" : past ? "done" : "ok";
   const aberto = open || confCancel;
+  // avaliar: cliente com cadastro, agendamento confirmado e horário já terminado
+  const terminou = msAte(b.data, b.hora) + b.duracao * 60000 <= 0;
+  const podeAvaliar = ctx === "cliente" && !!onAvaliou && b.status === "ativa" && terminou && b.cliente_id === app.uid && f.dono_id !== app.uid;
+  // na barra fechada, o convite só aparece para atendimentos dos últimos 30 dias ainda sem nota
+  const convidar = podeAvaliar && !av && b.data >= addDays(today(), -30);
+  async function salvarAv() {
+    if (!nota) { app.toast("Toque nas estrelas para dar a sua nota."); return; }
+    setEnvAv(true);
+    try { const a = await rpc<Avaliacao>("avaliar", { p_reserva: b.id, p_nota: nota, p_comentario: coment }); onAvaliou!(a); setEditAv(false); app.toast(av ? "Avaliação atualizada." : "Obrigado pela avaliação!"); }
+    catch (e) { app.toast(msgErro(e)); }
+    finally { setEnvAv(false); }
+  }
+  async function apagarAv() {
+    setEnvAv(true);
+    try { await rpc("apagar_avaliacao", { p_reserva: b.id }); onAvaliou!(null); setNota(0); setComent(""); setEditAv(false); app.toast("Avaliação apagada."); }
+    catch (e) { app.toast(msgErro(e)); }
+    finally { setEnvAv(false); }
+  }
+  const formAv = podeAvaliar && (!av || editAv) && (
+    <div className="avaliar">
+      <b>{av ? "Mudar a sua avaliação" : `Como foi o atendimento com ${f.nome}?`}</b>
+      <EscolherEstrelas valor={nota} onChange={setNota} />
+      <textarea value={coment} maxLength={600} onChange={(e) => setComent(e.target.value)} placeholder="Conte como foi (opcional). Seu primeiro nome e sua foto aparecem com a avaliação." />
+      <div className="row" style={{ gap: 6 }}>
+        <button className="btn sm primary" disabled={envAv || !nota} onClick={salvarAv}>{av ? "Salvar" : "Enviar avaliação"}</button>
+        {av && <button className="btn sm" onClick={() => { setEditAv(false); setNota(av.nota); setComent(av.comentario); }}>Voltar</button>}
+        {av && <button className="btn sm danger" disabled={envAv} onClick={apagarAv}>Apagar avaliação</button>}
+      </div>
+    </div>
+  );
+  const minhaAv = podeAvaliar && av && !editAv && (
+    <div className="avaliar">
+      <div className="row" style={{ gap: 8, justifyContent: "space-between" }}><span className="row" style={{ gap: 8 }}><b>Sua avaliação</b><Estrelinhas nota={av.nota} /></span>
+        <button className="btn sm" onClick={() => { setNota(av.nota); setComent(av.comentario); setEditAv(true); }}>Mudar</button></div>
+      {av.comentario && <span style={{ whiteSpace: "pre-line" }}>{av.comentario}</span>}
+    </div>
+  );
   const gcal = b.status === "ativa" && !past && (ctx === "cliente" ? b.gcal_cliente : b.gcal_fornecedor);
 
   const exp = b.expira_em ? new Date(b.expira_em).getTime() : 0;
@@ -116,6 +156,8 @@ export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "forne
         <WaBtn tel={f.telefone} msg={combMsg} texto="Combinar pelo WhatsApp" /></div>}
       {amanha && !aberto && digits(tel).length >= 10 && <div className="tcomb"><span>É amanhã. Lembre o cliente.</span>
         <WaBtn tel={tel} msg={lembrarMsg} texto="Lembrar no WhatsApp" /></div>}
+      {convidar && !aberto && <div className="tavaliar"><span className="muted">Como foi? Avalie o atendimento.</span>
+        <button className="btn sm primary" onClick={() => setOpen(true)}>★ Avaliar</button></div>}
       {pedidoProf && !aberto && <div className="tcomb"><span>{combinarJa ? "Pedido aguardando sua confirmação." : PAGAMENTOS_ATIVOS ? "Aguardando o pagamento do cliente." : "Pedido aguardando sua confirmação."}</span>
         <span className="row" style={{ gap: 6 }}>
           <button className="btn sm primary" onClick={() => app.agendar({ fornecedorId: f.id, reservaId: b.id, confirmar: true })}>Confirmar agendamento</button>
@@ -127,6 +169,7 @@ export function Ticket({ b, ctx, f, cli }: { b: Reserva; ctx: "cliente" | "forne
           {payLine}
           {remMsg && <div className="muted" style={{ fontSize: ".8rem" }}>{remMsg}</div>}
           <div style={{ fontSize: ".9rem" }}>{who}</div>
+          {formAv}{minhaAv}
           {actions && <div className="row" style={{ gap: 6, marginTop: 2 }}>{actions}</div>}
         </div>
       )}

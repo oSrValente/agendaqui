@@ -42,6 +42,8 @@ function dadosGoogle(f: FornPublico) {
     address: f.cidade ? { "@type": "PostalAddress", addressLocality: f.cidade, addressRegion: f.uf, addressCountry: "BR" } : undefined,
     openingHoursSpecification: horas.length ? horas : undefined,
     potentialAction: { "@type": "ReserveAction", target: url, name: "Agendar" },
+    aggregateRating: f.nota_qtd && f.nota_media != null
+      ? { "@type": "AggregateRating", ratingValue: Number(f.nota_media).toFixed(1), reviewCount: f.nota_qtd, bestRating: 5, worstRating: 1 } : undefined,
     hasOfferCatalog: f.servicos.length ? {
       "@type": "OfferCatalog", name: "Serviços",
       itemListElement: f.servicos.map((s) => ({

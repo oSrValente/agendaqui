@@ -521,6 +521,27 @@ a.pcover{display:block;cursor:pointer}
   .lbx-faixa button{flex-basis:64px;height:64px}
   .lbx-palco img{max-height:calc(100dvh - 210px)}
 }
+
+/* avaliações com estrelas */
+:root{--estrela:#f2a900;--estrela-vazia:#d6dde6}
+:root[data-theme="dark"]{--estrela:#ffc23d;--estrela-vazia:#3a4859}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--estrela:#ffc23d;--estrela-vazia:#3a4859}}
+.estrelas{display:inline-flex;gap:1px;vertical-align:middle}
+.nota{font-size:.88rem}
+.escolher{display:inline-flex;gap:2px}
+.escolher button{border:0;background:none;padding:2px;cursor:pointer;border-radius:6px}
+.escolher button:focus-visible{outline:2px solid var(--accent)}
+.avresumo{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.avmedia{font-family:var(--f-display);font-size:2.4rem;font-weight:800;line-height:1}
+.avbarras{flex:1;min-width:160px;display:grid;gap:3px}
+.avbarra{display:grid;grid-template-columns:12px 1fr 24px;gap:8px;align-items:center;font-size:.8rem}
+.avbarra i{display:block;height:7px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+.avbarra b{display:block;height:100%;background:var(--estrela)}
+.avitem{padding:12px 0;border-top:1px solid var(--line)}
+.avitem:first-child{border-top:0;padding-top:4px}
+.avaliar{display:grid;gap:8px;background:var(--surface-2);border-radius:8px;padding:10px 12px}
+.avaliar textarea{width:100%;min-height:70px;resize:vertical}
+.tavaliar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:0 12px 10px 12px;font-size:.85rem}
 /* link de agendamento do profissional */
 .linkbox input{width:100%;font-family:var(--font-mono),monospace;font-size:.88rem;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink)}
 .aviso-visitante{background:var(--accent-soft, var(--surface-2));border-radius:10px;padding:10px 14px;font-size:.92rem;margin:8px 0}

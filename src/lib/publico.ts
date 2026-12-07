@@ -5,7 +5,7 @@ import type { Horarios } from "@/lib/tipos";
 /** dados públicos do profissional lidos no servidor (para o Google, a prévia do link e a imagem dos stories) */
 export type FornPublico = {
   id: string; slug: string; nome: string; categoria: string; categorias: string[] | null; uf: string; cidade: string;
-  descricao: string; foto: string; capa: string; horarios: Horarios;
+  descricao: string; foto: string; capa: string; horarios: Horarios; nota_media?: number | null; nota_qtd?: number;
   servicos: { nome: string; descricao: string | null; preco: number; a_combinar: boolean; duracao: number }[];
 };
 
@@ -14,7 +14,7 @@ export const fornecedorPublico = cache(async (slug: string): Promise<{ f: FornPu
   try {
     const s = await supaServidor();
     const { data, error } = await s.from("fornecedores")
-      .select("id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, servicos(nome, descricao, preco, a_combinar, duracao, ordem)")
+      .select("id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, nota_media, nota_qtd, servicos(nome, descricao, preco, a_combinar, duracao, ordem)")
       .eq("slug", slug).maybeSingle();
     if (error) return { f: null, erro: true };
     if (!data) return { f: null, erro: false };

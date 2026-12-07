@@ -11,6 +11,7 @@ import { CATS, UFN } from "@/lib/constantes";
 import { useCidades } from "@/lib/cidades";
 import type { Fornecedor, Ocupado } from "@/lib/tipos";
 import { MARCA } from "@/config/marca";
+import { Estrelas } from "@/components/Estrelas";
 
 const LUPA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
 const SETA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
@@ -60,6 +61,7 @@ export default function Busca() {
       const head = (
         <><Link href={`/f/${p.slug}`} className="pcover" style={coverStyle(p)} aria-label={`Ver a página de ${p.nome}`} tabIndex={-1} /><div className="head"><Link href={`/f/${p.slug}`} className="avlink" tabIndex={-1} aria-hidden="true"><Avatar id={p.id} nome={p.nome} foto={p.foto} /></Link>
           <div className="meta"><h3><Link href={`/f/${p.slug}`}>{p.nome}</Link></h3>
+            {p.nota_qtd > 0 && <div style={{ marginTop: 2 }}><Estrelas media={p.nota_media} qtd={p.nota_qtd} size={14} curto /></div>}
             <div className="row" style={{ gap: 6, marginTop: 4 }}>{p.categorias.slice(0, 2).map((c) => <span key={c} className="chip cat">{c}</span>)}{p.categorias.length > 2 && <span className="chip">+{p.categorias.length - 2}</span>}<span className="muted" style={{ fontSize: ".85rem" }}>{p.cidade} · {p.uf}</span></div></div></div></>
       );
       const svc = (qq && p.servicos.find((s) => s.nome.toLowerCase().includes(qq))) || servicoMaisCurto(p);

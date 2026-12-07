@@ -15,6 +15,7 @@ import { MARCA } from "@/config/marca";
 import { ABAS_GESTAO, AbaGestao } from "@/components/painel/Abas";
 import type { Fornecedor, Ocupado } from "@/lib/tipos";
 import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
+import { CartaoAvaliacoes, Estrelas } from "@/components/Estrelas";
 import { CompartilharLink } from "@/components/CompartilharLink";
 import { linkAgenda } from "@/lib/link";
 
@@ -120,6 +121,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
           <div className="card stack phead">
             <div className="pavatar"><Avatar id={p.id} nome={p.nome} foto={p.foto} size={96} /></div>
             <div><h1 style={{ fontSize: "1.8rem" }}>{p.nome}</h1>
+              {p.nota_qtd > 0 && <a href="#avaliacoes" style={{ display: "inline-block", marginTop: 4, color: "inherit", textDecoration: "none" }}><Estrelas media={p.nota_media} qtd={p.nota_qtd} /></a>}
               <div className="row" style={{ gap: 6, marginTop: 6 }}>{p.categorias.map((c) => <span key={c} className="chip cat">{c}</span>)}
                 {!dono && <button className={"btn sm" + (souCli ? " souok" : "")} disabled={envCli} aria-pressed={souCli} onClick={marcarCliente}>{souCli ? "✓ Sou cliente" : "Se tornar cliente"}</button>}{dono && <span className="chip">Esta é a sua página</span>}
                 {!dono && <button className="btn sm" onClick={compartilhar} title="Compartilhar esta página">Compartilhar</button>}</div></div>
@@ -173,6 +175,8 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
               })}</div>
             )}
           </div>
+
+          <CartaoAvaliacoes fornecedorId={p.id} media={p.nota_media} qtd={p.nota_qtd} mine={mine} />
         </div>
 
         <aside className="stack">

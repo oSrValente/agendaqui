@@ -11,7 +11,7 @@ export type Fornecedor = {
   endereco: string; descricao: string; telefone: string; foto: string; capa: string; maps_link: string;
   geo_lat: number | null; geo_lng: number | null; horarios: Horarios; bloqueios: string[]; bloqueios_h: BloqueioH[]; agenda_online: boolean; tem_endereco: boolean;
   pag_modo: PagModo; pag_percentual: number; pix: string; rem_permite: boolean; rem_horas: number; port_cats: string[];
-  categorias: string[]; intervalo: number; intervalo_auto?: boolean; dur_min: number;
+  categorias: string[]; nota_media: number | null; nota_qtd: number; intervalo: number; intervalo_auto?: boolean; dur_min: number;
   servicos: Servico[]; portfolio: Foto[];
 };
 
@@ -33,3 +33,6 @@ export type Ocupado = { reserva_id: string; fornecedor_id: string; data: string;
 
 /** horário bloqueado num dia (ex.: 10/12 das 14:00 às 16:00) */
 export type BloqueioH = { data: string; de: string; ate: string };
+
+/** avaliação que o cliente deu a um atendimento */
+export type Avaliacao = { id: string; reserva_id: string; fornecedor_id: string; cliente_id: string | null; nota: number; comentario: string; criado_em: string; editado_em: string | null };

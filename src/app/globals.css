@@ -523,4 +523,4 @@ a.pcover{display:block;cursor:pointer}
 }
 /* link de agendamento do profissional */
 .linkbox input{width:100%;font-family:var(--font-mono),monospace;font-size:.88rem;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink)}
-.convite{background:var(--accent-soft, var(--surface-2));border-radius:10px;padding:10px 14px;font-size:.92rem;margin:8px 0}
+.aviso-visitante{background:var(--accent-soft, var(--surface-2));border-radius:10px;padding:10px 14px;font-size:.92rem;margin:8px 0}

@@ -15,6 +15,8 @@ import { MARCA } from "@/config/marca";
 import { ABAS_GESTAO, AbaGestao } from "@/components/painel/Abas";
 import type { Fornecedor, Ocupado } from "@/lib/tipos";
 import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
+import { CompartilharLink } from "@/components/CompartilharLink";
+import { linkAgenda } from "@/lib/link";
 
 /** no computador (tela larga), o bloco já vem aberto; no celular continua fechado */
 function abrirNoPc(el: HTMLDetailsElement | null) {
@@ -70,10 +72,15 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
   /** dono usando como cliente: só vê a página, sem agendar */
   const semAgendar = dono && app.modoCliente;
   const logado = !!app.uid;
-  const pedirConta = () => app.aviso("Crie uma conta para continuar", "Para falar com o profissional e ver o endereço, crie sua conta grátis ou entre.", { icone: false, acao: { texto: "Criar conta / Entrar", href: "/entrar?volta=" + encodeURIComponent(`/f/${p.slug}`) } });
+  const pedirConta = () => app.aviso("Crie uma conta para continuar", "Para falar com o profissional e ver o endereço, crie sua conta grátis ou entre.", { icone: false, acao: { texto: "Criar conta / Entrar", href: "/entrar?volta=" + encodeURIComponent(location.pathname) } });
   const semServ = !p.servicos.length;
+  async function compartilhar() {
+    const url = linkAgenda(p!.slug);
+    try { if (navigator.share) { await navigator.share({ title: p!.nome, url }); return; } } catch { return; }
+    try { await navigator.clipboard.writeText(url); app.toast("Link copiado."); } catch { app.toast(url); }
+  }
   async function marcarCliente() {
-    if (!logado) { app.aviso("Crie uma conta para continuar", "Para marcar que é cliente deste profissional, crie sua conta grátis ou entre.", { icone: false, acao: { texto: "Criar conta / Entrar", href: "/entrar?volta=" + encodeURIComponent(`/f/${p!.slug}`) } }); return; }
+    if (!logado) { app.aviso("Crie uma conta para continuar", "Para marcar que é cliente deste profissional, crie sua conta grátis ou entre.", { icone: false, acao: { texto: "Criar conta / Entrar", href: "/entrar?volta=" + encodeURIComponent(location.pathname) } }); return; }
     setEnvCli(true);
     const { error } = await supa().from("vinculos").upsert({ fornecedor_id: p!.id, cliente_id: app.uid!, ativo: !souCli }, { onConflict: "cliente_id,fornecedor_id" });
     setEnvCli(false);
@@ -106,6 +113,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
   return (
     <>
       {mine ? abas : <Link href="/" className="muted" style={{ fontSize: ".9rem" }}>← Voltar à busca</Link>}
+      {!logado && !semServ && p.agenda_online && <div className="convite"><b>Agende online com {p.nome}.</b> Escolha o serviço e um horário livre. Para confirmar, é só entrar com sua conta Google, grátis.</div>}
       <div className="cover" style={coverStyle(p)} role="img" aria-label={`Capa de ${p.nome}`} />
       <div className="profile">
         <div className="stack">
@@ -113,7 +121,8 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
             <div className="pavatar"><Avatar id={p.id} nome={p.nome} foto={p.foto} size={96} /></div>
             <div><h1 style={{ fontSize: "1.8rem" }}>{p.nome}</h1>
               <div className="row" style={{ gap: 6, marginTop: 6 }}>{p.categorias.map((c) => <span key={c} className="chip cat">{c}</span>)}
-                {!dono && <button className={"btn sm" + (souCli ? " souok" : "")} disabled={envCli} aria-pressed={souCli} onClick={marcarCliente}>{souCli ? "✓ Sou cliente" : "Se tornar cliente"}</button>}{dono && <span className="chip">Esta é a sua página</span>}</div></div>
+                {!dono && <button className={"btn sm" + (souCli ? " souok" : "")} disabled={envCli} aria-pressed={souCli} onClick={marcarCliente}>{souCli ? "✓ Sou cliente" : "Se tornar cliente"}</button>}{dono && <span className="chip">Esta é a sua página</span>}
+                {!dono && <button className="btn sm" onClick={compartilhar} title="Compartilhar esta página">Compartilhar</button>}</div></div>
             <p>{p.descricao}</p>
             <div className="stack" style={{ gap: 4, fontSize: ".92rem" }}>
               {logado
@@ -167,6 +176,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
         </div>
 
         <aside className="stack">
+          {dono && <CompartilharLink p={p} />}
           {semAgendar ? (
             <div className="card stack"><h3>Esta é a sua página</h3><p className="muted">Você está usando o app como cliente, então não aparece a opção de agendar aqui. Para agendar clientes, toque em <b>Usar como profissional</b> no topo.</p></div>
           ) : <>

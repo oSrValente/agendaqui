@@ -20,6 +20,10 @@ function Entrar() {
   const app = useApp(); const router = useRouter(); const sp = useSearchParams();
   const completar = sp.get("completar") === "1";
   const volta = sp.get("volta");
+  /** veio do botão Agendar de um profissional */
+  const paraAgendar = sp.get("motivo") === "agendar" && !!volta;
+  /** leva o "volta" junto quando a página troca (ex.: Google -> completar cadastro) */
+  const comVolta = (u: string) => u + (volta ? "&volta=" + encodeURIComponent(volta) + (paraAgendar ? "&motivo=agendar" : "") : "");
   const [aba, setAba] = useState<"criar" | "entrar">(sp.get("aba") === "criar" && !sp.get("pronto") ? "criar" : "entrar");
   const [metodo, setMetodo] = useState<null | "email">(completar ? "email" : null);
   const [f, setF] = useState<Form>(vazio);
@@ -42,7 +46,7 @@ function Entrar() {
   // depois de entrar, vai para a agenda certa
   useEffect(() => {
     if (app.carregando || !app.uid) return;
-    if (!app.perfil) { if (!completar) router.replace("/entrar?completar=1"); return; }
+    if (!app.perfil) { if (!completar) router.replace(comVolta("/entrar?completar=1")); return; }
     if (completar || entrou.current || sp.get("pronto")) {
       router.replace(volta && volta.startsWith("/") ? volta : app.fornecedor ? "/painel" : "/agenda");
       if (entrou.current) app.toast("Bem-vindo(a), " + app.perfil.nome.split(" ")[0] + ".");
@@ -54,7 +58,7 @@ function Entrar() {
     setF({ ...f, [k]: k === "cpf" ? mascaraCPF(e.target.value) : e.target.value });
 
   async function social(p: "google" | "apple") {
-    const { error } = await supa().auth.signInWithOAuth({ provider: p, options: { redirectTo: location.origin + "/auth/callback?next=" + encodeURIComponent(volta || "/entrar?pronto=1") } });
+    const { error } = await supa().auth.signInWithOAuth({ provider: p, options: { redirectTo: location.origin + "/auth/callback?next=" + encodeURIComponent(comVolta("/entrar?pronto=1")) } });
     if (error) setErros([msgErro(error)]);
   }
 
@@ -89,11 +93,11 @@ function Entrar() {
         await app.recarregar();
         return;
       }
-      const { data, error } = await supa().auth.signUp({ email, password: f.senha, options: { data: meta, emailRedirectTo: location.origin + "/auth/callback?next=/entrar%3Fpronto%3D1" } });
+      const { data, error } = await supa().auth.signUp({ email, password: f.senha, options: { data: meta, emailRedirectTo: location.origin + "/auth/callback?next=" + encodeURIComponent(comVolta("/entrar?pronto=1")) } });
       if (error) throw error;
       if (data.session) {
         entrou.current = true; await app.recarregar();
-        app.toast("Conta criada. " + (f.tipo === "prof" ? "Agora complete seus serviços, horários e fotos." : "Agora é só buscar um profissional."));
+        app.toast("Conta criada. " + (paraAgendar ? "Agora é só confirmar o seu horário." : f.tipo === "prof" ? "Agora complete seus serviços, horários e fotos." : "Agora é só buscar um profissional."));
       } else setEnviado(email);
     } catch (e) { setErros([msgErro(e)]); } finally { setEnv(false); }
   }
@@ -186,6 +190,7 @@ function Entrar() {
   return (
     <div className="authwrap">
       {!completar && <div className="tabs"><button className={aba === "criar" ? "on" : ""} onClick={() => trocarAba("criar")}>Criar conta</button><button className={aba === "entrar" ? "on" : ""} onClick={() => trocarAba("entrar")}>Entrar</button></div>}
+      {paraAgendar && !enviado && <div className="okbox" style={{ marginBottom: 12 }}><b>Falta pouco para concluir seu agendamento.</b> {completar ? "Complete seu cadastro" : "Crie sua conta grátis (com o Google é um toque só)"} e você volta direto para confirmar o horário escolhido.</div>}
       <div className="card stack">{body}</div>
     </div>
   );

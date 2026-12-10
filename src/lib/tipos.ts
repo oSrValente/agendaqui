@@ -18,6 +18,8 @@ export type Fornecedor = {
 export type Perfil = {
   id: string; nome: string; profissao: string; uf: string; cidade: string; telefone: string; email: string;
   foto: string; tema: Tema; login: string;
+  /** nota como cliente (média das notas dos profissionais, anônima) */
+  nota_cliente?: { media: number; qtd: number } | null;
 };
 export type PerfilPrivado = { id: string; cpf: string; nascimento: string | null };
 
@@ -36,3 +38,5 @@ export type BloqueioH = { data: string; de: string; ate: string };
 
 /** avaliação que o cliente deu a um atendimento */
 export type Avaliacao = { id: string; reserva_id: string; fornecedor_id: string; cliente_id: string | null; nota: number; comentario: string; criado_em: string; editado_em: string | null };
+/** nota que o profissional deu ao cliente num atendimento (só ele vê que foi ele) */
+export type AvaliacaoCliente = { id: string; reserva_id: string; fornecedor_id: string; cliente_id: string; nota: number; criado_em: string; editado_em: string | null };

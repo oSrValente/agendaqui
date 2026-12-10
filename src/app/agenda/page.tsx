@@ -5,7 +5,8 @@ import { useApp } from "@/components/App";
 import { Protegido } from "@/components/Protegido";
 import { Ticket } from "@/components/Ticket";
 import { Avatar, Carregando, Semana, type EstadoSemana } from "@/components/ui";
-import { fornecedoresPorIds, minhasAvaliacoes, reservasDoCliente } from "@/lib/dados";
+import { fornecedoresPorIds, minhasAvaliacoes, notasClientes, reservasDoCliente } from "@/lib/dados";
+import { Estrelas } from "@/components/Estrelas";
 import { supa } from "@/lib/supabase/client";
 import { fmtDate, today } from "@/lib/datas";
 import { msgErro } from "@/lib/formato";
@@ -20,6 +21,8 @@ function AgendaCliente() {
   const [fs, setFs] = useState<Record<string, Fornecedor>>({});
   /** avaliações que a pessoa já deu, por agendamento */
   const [avs, setAvs] = useState<Record<string, Avaliacao>>({});
+  /** nota da pessoa como cliente (dada pelos profissionais, sem dizer quem) */
+  const [minhaNota, setMinhaNota] = useState<{ media: number; qtd: number } | null>(null);
   /** profissionais em que a pessoa marcou "Sou cliente" */
   const [vinc, setVinc] = useState<{ fornecedor_id: string; ativo: boolean }[]>([]);
   const [w, setW] = useState<EstadoSemana>({ anchor: today(), exp: false, sel: null });
@@ -36,6 +39,7 @@ function AgendaCliente() {
         const { data: v } = await supa().from("vinculos").select("fornecedor_id, ativo").eq("cliente_id", c.id);
         const vs = (v || []) as { fornecedor_id: string; ativo: boolean }[];
         minhasAvaliacoes(c.id).then(setAvs);
+        notasClientes([c.id]).then((n) => setMinhaNota(n[c.id] || null));
         const f = await fornecedoresPorIds([...new Set([...r.map((x) => x.fornecedor_id), ...vs.map((x) => x.fornecedor_id)])]);
         setFs(Object.fromEntries(f.map((x) => [x.id, x]))); setVinc(vs); setRs(r);
       } catch (e) { app.toast(msgErro(e)); setRs([]); }
@@ -54,14 +58,15 @@ function AgendaCliente() {
   const pids = [...new Set([...rs.map((b) => b.fornecedor_id), ...vinc.filter((x) => x.ativo).map((x) => x.fornecedor_id)])].filter((id) => id !== app.fornecedor?.id && !fora.has(id));
   const asProv = !!app.fornecedor;
   const tk = (b: Reserva) => <Ticket key={b.id} b={b} ctx="cliente" f={fs[b.fornecedor_id]} av={avs[b.id] || null}
-    onAvaliou={(a) => setAvs((x) => { const n = { ...x }; if (a) n[b.id] = a; else delete n[b.id]; return n; })} />;
+    onAvaliou={(a) => setAvs((x) => { const n = { ...x }; if (a) n[b.id] = a as Avaliacao; else delete n[b.id]; return n; })} />;
 
   return (
     <>
       <div className="row" style={{ justifyContent: "space-between", marginBottom: 18, alignItems: "flex-end" }}>
         <div><div className="label">{asProv ? "Sua conta de cliente" : "Área do cliente"}</div>
           <div className="row" style={{ marginTop: 4, flexWrap: "nowrap" }}><Avatar id={c.id} nome={c.nome} foto={c.foto || app.fornecedor?.foto} size={52} round />
-            <div><h1>Olá, {c.nome.split(" ")[0]}</h1>{c.profissao && <div className="muted">{c.profissao}</div>}</div></div>
+            <div><h1>Olá, {c.nome.split(" ")[0]}</h1>{c.profissao && <div className="muted">{c.profissao}</div>}
+              {minhaNota && <div title="Média das notas que os profissionais deram a você. Ninguém vê quem avaliou." style={{ marginTop: 2 }}><span className="muted" style={{ fontSize: ".82rem" }}>Sua nota como cliente </span><Estrelas media={minhaNota.media} qtd={minhaNota.qtd} size={13} /></div>}</div></div>
           {asProv && <p className="muted" style={{ marginTop: 4 }}>Aqui ficam os horários que você marcou com outros profissionais.</p>}
         </div>
         <Link className="btn primary" href="/">Novo agendamento</Link>

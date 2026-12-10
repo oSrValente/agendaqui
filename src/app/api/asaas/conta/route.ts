@@ -9,15 +9,18 @@ const erro = (msg: string, status = 400) => NextResponse.json({ erro: msg }, { s
 const TIPOS = new Set(["MEI", "LIMITED", "INDIVIDUAL", "ASSOCIATION"]);
 
 /** o site já está ligado ao Asaas? (para a aba Regras e pagamento) */
+// 10/12/2026: Asaas desligado (troca pelo Mercado Pago). Não abre mais contas novas.
+const ASAAS_DESLIGADO = true;
+
 export async function GET() {
   const cfg = asaasConfig();
-  return NextResponse.json({ ligado: !!cfg, teste: !!cfg?.teste });
+  return NextResponse.json({ ligado: !!cfg && !ASAAS_DESLIGADO, teste: !!cfg?.teste });
 }
 
 /** cria a subconta Asaas do profissional, onde cai o dinheiro dos Pix dele */
 export async function POST(req: NextRequest) {
   const cfg = asaasConfig();
-  if (!cfg) return erro("O recebimento pelo Pix ainda não está ligado no site.", 503);
+  if (!cfg || ASAAS_DESLIGADO) return erro("O recebimento pelo Pix ainda não está ligado no site.", 503);
   const s = await supaServidor();
   const { data: { user } } = await s.auth.getUser();
   if (!user) return erro("Entre na sua conta.", 401);

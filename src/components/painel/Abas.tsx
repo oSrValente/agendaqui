@@ -488,7 +488,7 @@ function ContaRecebimento({ p }: { p: Fornecedor }) {
   }
   if (!st) return null;
   if (!st.ligado) return <div className="card stack" style={{ maxWidth: 680 }}><h3>Receber pelo Pix</h3>
-    <p className="muted" style={{ fontSize: ".85rem" }}>Nesta versão o pagamento é simulado. Em breve você poderá receber por Pix, com confirmação automática.</p></div>;
+    <p className="muted" style={{ fontSize: ".85rem" }}>Em breve você poderá receber por Pix e cartão pelo Mercado Pago, com confirmação automática. Por enquanto, seus clientes pagam no local.</p></div>;
   if (p.recebe_pix) return <div className="card stack" style={{ maxWidth: 680 }}><h3>Receber pelo Pix</h3>
     <p>✓ Conta de recebimento ativa{st.teste ? " (modo de teste)" : ""}. Os Pix dos seus clientes caem na sua conta Asaas e o agendamento é confirmado sozinho.</p>
     <p className="muted" style={{ fontSize: ".85rem" }}>Para ver o saldo e sacar, entre em asaas.com com o e-mail {rec?.email || "que você cadastrou"}. Se ainda não criou a senha, procure o e-mail do Asaas (veja também o spam). A taxa do Asaas sai de cada Pix recebido.</p></div>;

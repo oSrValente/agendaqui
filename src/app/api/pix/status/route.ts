@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { supaServidor } from "@/lib/supabase/server";
 import { conferirCobranca } from "@/lib/asaas";
+import { conferirPagamentoMP } from "@/lib/mp";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +13,15 @@ export async function GET(req: NextRequest) {
   const { data: { user } } = await s.auth.getUser();
   if (!user) return NextResponse.json({ status: "desconhecida" }, { status: 401 });
   // só quem pode ver a cobrança (cliente ou profissional) pergunta por ela
-  const { data: c } = await s.from("cobrancas").select("id").eq("id", id).maybeSingle();
+  const { data: c } = await s.from("cobrancas").select("id, provedor, status, reservas(fornecedor_id)").eq("id", id).maybeSingle();
   if (!c) return NextResponse.json({ status: "desconhecida" }, { status: 404 });
-  try { return NextResponse.json(await conferirCobranca(id)); }
+  try {
+    if (c.provedor === "mp") {
+      if (c.status !== "pendente") return NextResponse.json({ status: c.status });
+      const forn = (c.reservas as unknown as { fornecedor_id: string } | null)?.fornecedor_id || "";
+      return NextResponse.json(await conferirPagamentoMP(forn, id));
+    }
+    return NextResponse.json(await conferirCobranca(id));
+  }
   catch (e) { console.error("pix/status", e); return NextResponse.json({ status: "pendente" }); }
 }

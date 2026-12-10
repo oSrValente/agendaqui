@@ -1,33 +1,35 @@
 /* Layout: cabeçalho fixo + coluna central; agenda como "bilhetes" com bloco de data à esquerda */
 :root{
-  --bg:#f4f6f8; --surface:#ffffff; --surface-2:#eaeef3; --line:#d6dde6;
-  --ink:#14202e; --muted:#5b6878;
-  --accent:#1f5fd1; --accent-ink:#ffffff; --accent-soft:#e3ecfb;
-  --slot:#fff3c9; --slot-ink:#5a4200; --slot-line:#e9cf6d;
+  /* cores do manual de identidade: azul #1F5FD1, noite #14202E, sol #FFB627, nuvem #EAEEF3, azul-névoa #DCE7FB */
+  --bg:#eaeef3; --surface:#ffffff; --surface-2:#f1f4f8; --line:#d6dde6;
+  --ink:#14202e; --muted:#5b6676;
+  --accent:#1f5fd1; --accent-ink:#ffffff; --accent-soft:#dce7fb;
+  --sol:#ffb627; --sol-ink:#14202e;
+  --slot:#fff3d6; --slot-ink:#14202e; --slot-line:#ffb627;
   --ok:#137a4b; --ok-soft:#dcf3e7; --bad:#b4232c; --bad-soft:#fbe3e4;
   --f-display:var(--font-display), "Segoe UI", system-ui, sans-serif;
   --f-body:var(--font-body), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --f-mono:var(--font-mono), ui-monospace, Menlo, Consolas, monospace;
-  --r:10px;
+  --r:16px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0f151d; --surface:#17202b; --surface-2:#1e2935; --line:#2c3a4a;
-  --ink:#e8eef5; --muted:#9aa8b8;
-  --accent:#6b9cf5; --accent-ink:#0b1420; --accent-soft:#1c2c47;
-  --slot:#3a3010; --slot-ink:#f7dc84; --slot-line:#6a5a1e;
+  --bg:#0d1520; --surface:#1a2838; --surface-2:#22324d; --line:#2c3d52;
+  --ink:#f2f5f9; --muted:#a9b4c2;
+  --accent:#8fb3f5; --accent-ink:#14202e; --accent-soft:#22324d;
+  --slot:#3a2e10; --slot-ink:#ffd27a; --slot-line:#ffb627;
   --ok:#5dd39b; --ok-soft:#163a2a; --bad:#ff8a8f; --bad-soft:#40191c; color-scheme:dark }}
 :root[data-theme="dark"]{
-  --bg:#0f151d; --surface:#17202b; --surface-2:#1e2935; --line:#2c3a4a;
-  --ink:#e8eef5; --muted:#9aa8b8;
-  --accent:#6b9cf5; --accent-ink:#0b1420; --accent-soft:#1c2c47;
-  --slot:#3a3010; --slot-ink:#f7dc84; --slot-line:#6a5a1e;
+  --bg:#0d1520; --surface:#1a2838; --surface-2:#22324d; --line:#2c3d52;
+  --ink:#f2f5f9; --muted:#a9b4c2;
+  --accent:#8fb3f5; --accent-ink:#14202e; --accent-soft:#22324d;
+  --slot:#3a2e10; --slot-ink:#ffd27a; --slot-line:#ffb627;
   --ok:#5dd39b; --ok-soft:#163a2a; --bad:#ff8a8f; --bad-soft:#40191c; color-scheme:dark }
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
 h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.15}
 h1{font-size:clamp(1.8rem,4vw,2.6rem);font-weight:800}
-h2{font-size:1.35rem;font-weight:600}
-h3{font-size:1.05rem;font-weight:600}
+h2{font-size:1.35rem;font-weight:700}
+h3{font-size:1.05rem;font-weight:700}
 p{margin:0}
 a{color:var(--accent)}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -45,16 +47,16 @@ nav.main a.on{color:var(--ink);background:var(--surface-2)}
 .who{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:.85rem;color:var(--muted)}
 .who select{max-width:240px}
 main{padding-block:16px 40px}
-.label{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.label{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
 .muted{color:var(--muted)}
-.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:500;text-decoration:none;color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);padding:8px 16px;border-radius:999px;cursor:pointer;font-weight:500;text-decoration:none;color:var(--ink)}
 .btn:hover{border-color:var(--accent)}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .btn.danger{color:var(--bad);border-color:var(--bad-soft)}
 .btn.danger.solid{background:var(--bad);color:#fff;border-color:var(--bad)}
 .btn.sm{padding:5px 10px;font-size:.85rem}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-input,select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-width:0}
+input,select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 10px;width:100%;min-width:0}
 textarea{min-height:90px;resize:vertical}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .field>span{font-size:.8rem;color:var(--muted);font-weight:500}
@@ -68,7 +70,7 @@ textarea{min-height:90px;resize:vertical}
 .chip.ok{background:var(--ok-soft);color:var(--ok)}
 .chip.bad{background:var(--bad-soft);color:var(--bad)}
 .slots{display:flex;flex-wrap:wrap;gap:6px}
-.slot{font-family:var(--f-mono);font-size:.82rem;font-variant-numeric:tabular-nums;background:var(--slot);color:var(--slot-ink);border:1px solid var(--slot-line);border-radius:6px;padding:4px 8px;cursor:pointer}
+.slot{font-family:var(--f-mono);font-size:.82rem;font-variant-numeric:tabular-nums;background:var(--slot);color:var(--slot-ink);border:1px solid var(--slot-line);border-radius:999px;padding:4px 11px;cursor:pointer}
 .slot:hover{filter:brightness(.96)}
 .slot.sel{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .days{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
@@ -151,7 +153,7 @@ table.svcs th{font-size:.75rem;color:var(--muted);font-weight:600;text-transform
 
 /* Modal */
 .overlay{position:fixed;inset:0;background:rgba(10,16,24,.55);display:grid;place-items:center;z-index:20;padding:16px}
-.modal{background:var(--surface);border-radius:14px;width:min(560px,100%);max-height:90vh;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:14px;border:1px solid var(--line)}
+.modal{background:var(--surface);border-radius:24px;width:min(560px,100%);max-height:90vh;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:14px;border:1px solid var(--line)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:30;font-weight:500;max-width:calc(100% - 32px)}
 footer{border-top:1px solid var(--line);padding-block:18px;color:var(--muted);font-size:.85rem}
 footer .wrap{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;align-items:center}
@@ -234,6 +236,7 @@ header.top .who select{max-width:180px}
 @media (max-width:760px){
   header.top .logo{font-size:1.15rem}
   header.top .logo svg{width:22px;height:22px}
+  header.top .logo svg.logotipo{width:auto;height:26px}
   header.top .authlink{order:2;margin-left:auto;padding:5px 10px;font-size:.8rem}
   header.top .navrow{order:3;flex:1 1 100%;overflow-x:auto;scrollbar-width:none;gap:6px;margin:0 -4px;padding:0 4px}
   header.top .navrow::-webkit-scrollbar{display:none}
@@ -523,9 +526,9 @@ a.pcover{display:block;cursor:pointer}
 }
 
 /* avaliações com estrelas */
-:root{--estrela:#f2a900;--estrela-vazia:#d6dde6}
-:root[data-theme="dark"]{--estrela:#ffc23d;--estrela-vazia:#3a4859}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--estrela:#ffc23d;--estrela-vazia:#3a4859}}
+:root{--estrela:#ffb627;--estrela-vazia:#d6dde6}
+:root[data-theme="dark"]{--estrela:#ffb627;--estrela-vazia:#3a4859}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--estrela:#ffb627;--estrela-vazia:#3a4859}}
 .estrelas{display:inline-flex;gap:1px;vertical-align:middle}
 .nota{font-size:.88rem}
 .escolher{display:inline-flex;gap:2px}
@@ -545,3 +548,12 @@ a.pcover{display:block;cursor:pointer}
 /* link de agendamento do profissional */
 .linkbox input{width:100%;font-family:var(--font-mono),monospace;font-size:.88rem;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink)}
 .aviso-visitante{background:var(--accent-soft, var(--surface-2));border-radius:10px;padding:10px 14px;font-size:.92rem;margin:8px 0}
+
+/* logotipo do manual (cabeçalho): "Agend" em noite, branco no tema escuro; argolas acompanham */
+.logo .logotipo{display:block;height:30px;width:auto}
+.logo .lg-agend,.logo .lg-argola{fill:#14202e}
+:root[data-theme="dark"] .logo .lg-agend{fill:#ffffff}
+:root[data-theme="dark"] .logo .lg-argola{fill:#eaeef3}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .logo .lg-agend{fill:#ffffff}:root:not([data-theme="light"]) .logo .lg-argola{fill:#eaeef3}}
+.assinatura{font-family:var(--f-display);font-weight:800;color:var(--ink);margin-right:4px}
+.chip.sol,.selo-sol{background:var(--sol);color:var(--sol-ink)}

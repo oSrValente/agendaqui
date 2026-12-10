@@ -3,8 +3,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useApp } from "./App";
 import { Avatar, Ico } from "./ui";
-import { LOGO, SWAP } from "./icones";
-import { MARCA } from "@/config/marca";
+import { SWAP } from "./icones";
+import { Logotipo } from "./Logotipo";
 
 export function Cabecalho() {
   const app = useApp();
@@ -29,7 +29,7 @@ export function Cabecalho() {
   };
   return (
     <header className="top"><div className="wrap">
-      <Link className="logo" href={inicio} onClick={() => { if (path === inicio) window.dispatchEvent(new Event("agenda:inicio")); }}><Ico svg={LOGO} /><span>{MARCA.parte1}<b>{MARCA.parte2}</b></span></Link>
+      <Link className="logo" href={inicio} onClick={() => { if (path === inicio) window.dispatchEvent(new Event("agenda:inicio")); }}><Logotipo /></Link>
       <Link href="/" className={"buscatop" + (path === "/" ? " on" : "")}>Buscar</Link>
       {!app.carregando && (app.uid
         ? <button className="btn sm authlink" onClick={app.sair}>Sair</button>

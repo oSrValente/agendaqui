@@ -2,10 +2,9 @@ import { ImageResponse } from "next/og";
 import { MARCA } from "@/config/marca";
 import { caminhoAgenda } from "@/lib/link";
 import { categoriasTxt, fornecedorPublico } from "@/lib/publico";
+import { COR, logotipo, svgSrc } from "@/lib/logo";
 
-const AZUL = "#1f5fd1", TINTA = "#14202e", CINZA = "#4a5868", FUNDO = "#f3f5f8";
-const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260" viewBox="0 0 26 26"><rect x="2" y="4" width="22" height="20" rx="5" fill="${AZUL}"/><rect x="7" y="1" width="3" height="6" rx="1.5" fill="${TINTA}"/><rect x="16" y="1" width="3" height="6" rx="1.5" fill="${TINTA}"/><path d="M8 15l3.5 3.5L18 12" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const logoSrc = `data:image/svg+xml;utf8,${encodeURIComponent(LOGO)}`;
+const AZUL = COR.azul, TINTA = COR.noite, CINZA = COR.cinza, FUNDO = COR.nuvem;
 const site = MARCA.site.replace(/^https?:\/\//, "");
 
 /** imagem do profissional: "prévia" (1200x630, quando o link é enviado) ou "stories" (1080x1920, para o Instagram) */
@@ -23,11 +22,11 @@ export async function imagemPerfil(slug: string, tipo: "previa" | "stories") {
     // eslint-disable-next-line @next/next/no-img-element
     ? <img src={foto} width={lado} height={lado} style={{ borderRadius: lado, objectFit: "cover", border: `10px solid #fff` }} alt="" />
     : <div style={{ width: lado, height: lado, borderRadius: lado, background: AZUL, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: lado * 0.45, fontWeight: 800 }}>{nome.trim().charAt(0).toUpperCase()}</div>;
-  const marca = <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={logoSrc} width={st ? 80 : 56} height={st ? 80 : 56} alt="" />
-    <div style={{ display: "flex", fontSize: st ? 60 : 42, fontWeight: 800, color: TINTA }}><span>{MARCA.parte1}</span><span style={{ color: AZUL }}>{MARCA.parte2}</span></div>
-  </div>;
+  const lh = st ? 96 : 64;
+  const marca = MARCA.nome === "AgendAqui"
+    // eslint-disable-next-line @next/next/no-img-element
+    ? <img src={svgSrc(logotipo("claro", lh))} width={Math.round((lh * 870) / 180)} height={lh} alt="" />
+    : <div style={{ display: "flex", fontSize: st ? 60 : 42, fontWeight: 800, color: TINTA }}><span>{MARCA.parte1}</span><span style={{ color: AZUL }}>{MARCA.parte2}</span></div>;
   const corpo = st ? (
     <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "space-between", background: FUNDO, padding: "140px 80px 160px" }}>
       {marca}

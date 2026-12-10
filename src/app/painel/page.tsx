@@ -5,11 +5,11 @@ import { useApp } from "@/components/App";
 import { Protegido } from "@/components/Protegido";
 import { Ticket } from "@/components/Ticket";
 import { Avatar, Carregando, Semana, type EstadoSemana } from "@/components/ui";
-import { perfisPorIds, reservasDoFornecedor } from "@/lib/dados";
+import { notasClientes, notasDadas, perfisPorIds, reservasDoFornecedor } from "@/lib/dados";
 import { addDays, fmtDate, today } from "@/lib/datas";
 import { brl, msgErro } from "@/lib/formato";
 import { isOpen, isPast, vivo } from "@/lib/regras";
-import type { Fornecedor, Perfil, Reserva } from "@/lib/tipos";
+import type { Fornecedor, Perfil, Reserva, AvaliacaoCliente } from "@/lib/tipos";
 import { CompartilharLink } from "@/components/CompartilharLink";
 
 export default function Page() { return <Protegido fornecedor><Suspense fallback={<Carregando />}><Painel /></Suspense></Protegido>; }
@@ -63,7 +63,17 @@ function Painel() {
 
 function AbaReservas({ p, rs, clis, sel, limpar }: { p: Fornecedor; rs: Reserva[]; clis: Record<string, Perfil>; sel: string | null; limpar: () => void }) {
   const app = useApp();
-  const tk = (b: Reserva) => <Ticket key={b.id} b={b} ctx="fornecedor" f={p} cli={b.cliente_id ? clis[b.cliente_id] : undefined} />;
+  /** notas que este profissional já deu aos clientes, por agendamento */
+  const [avs, setAvs] = useState<Record<string, AvaliacaoCliente>>({});
+  const [notas, setNotas] = useState<Record<string, Perfil["nota_cliente"]>>({});
+  useEffect(() => { notasDadas(p.id).then(setAvs); }, [p.id, app.versao]);
+  const avaliou = (b: Reserva, a: AvaliacaoCliente | null) => {
+    setAvs((x) => { const n = { ...x }; if (a) n[b.id] = a; else delete n[b.id]; return n; });
+    // atualiza a média do cliente na tela
+    if (b.cliente_id) { const id = b.cliente_id; notasClientes([id]).then((r) => setNotas((x) => ({ ...x, [id]: r[id] || null }))); }
+  };
+  const cliDe = (b: Reserva) => { const c = b.cliente_id ? clis[b.cliente_id] : undefined; return c && b.cliente_id! in notas ? { ...c, nota_cliente: notas[b.cliente_id!] } : c; };
+  const tk = (b: Reserva) => <Ticket key={b.id} b={b} ctx="fornecedor" f={p} cli={cliDe(b)} av={avs[b.id] || null} onAvaliou={(a) => avaliou(b, a as AvaliacaoCliente | null)} />;
   if (sel) {
     const bs = rs.filter((b) => b.data === sel);
     return <div className="stack" style={{ gap: 0 }}>

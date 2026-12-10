@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/components/App";
+import { Estrelas } from "@/components/Estrelas";
 import { Avatar, Carregando, GoogleAgendaCard, Ico, Lock, TemaCard, WaBtn } from "@/components/ui";
 import { GLOGO } from "@/components/icones";
 import { MARCA } from "@/config/marca";
@@ -110,7 +111,7 @@ function AbaClientes({ p, rs, clis, vinc, rem, setRem }: { p: Fornecedor; rs: Re
         <summary>
           <svg className="chev" width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 3l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
           {r.c ? <Avatar id={r.c.id} nome={r.c.nome} foto={r.c.foto} size={32} round /> : <div className="avatar round" style={{ background: "var(--surface-2)", color: "var(--muted)", width: 32, height: 32, fontSize: 12 }}>{initials(r.nome)}</div>}
-          <b className="cnome">{r.nome}</b>
+          <b className="cnome">{r.nome}{r.c?.nota_cliente && <> <Estrelas media={r.c.nota_cliente.media} qtd={r.c.nota_cliente.qtd} size={12} curto semNada /></>}</b>
           <button className="btn sm primary" onClick={(e) => { e.preventDefault(); app.agendar(r.c ? { fornecedorId: p.id, clienteId: r.c.id } : { fornecedorId: p.id, avulso: { nome: r.nome, telefone: r.tel } }); }}>Agendar</button>
         </summary>
         <div className="cdet">

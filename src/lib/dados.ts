@@ -1,6 +1,6 @@
 "use client";
 import { supa } from "./supabase/client";
-import type { Avaliacao, Fornecedor, Ocupado, Perfil, Reserva } from "./tipos";
+import type { Avaliacao, AvaliacaoCliente, Fornecedor, Ocupado, Perfil, Reserva } from "./tipos";
 import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 
 const SEL_FORN = "*, servicos(*), portfolio(*)";
@@ -72,7 +72,8 @@ export async function perfisPorIds(ids: string[]) {
   if (!u.length) return {} as Record<string, Perfil>;
   const { data, error } = await supa().from("perfis").select("*").in("id", u);
   if (error) throw error;
-  return Object.fromEntries((data as Perfil[]).map((p) => [p.id, p])) as Record<string, Perfil>;
+  const notas = await notasClientes(u);
+  return Object.fromEntries((data as Perfil[]).map((p) => [p.id, { ...p, nota_cliente: notas[p.id] || null }])) as Record<string, Perfil>;
 }
 export async function rpc<T = Reserva>(nome: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await supa().rpc(nome, args);
@@ -139,4 +140,19 @@ export async function avaliacoesDoFornecedor(fid: string): Promise<AvaliacaoPubl
   const { data, error } = await supa().rpc("avaliacoes_do_fornecedor", { p_fornecedor: fid, p_limite: 200 });
   if (error) return [];
   return data as AvaliacaoPublica[];
+}
+
+/** nota de cada cliente como cliente (média e total, sem dizer quem avaliou) */
+export async function notasClientes(ids: string[]): Promise<Record<string, { media: number; qtd: number }>> {
+  const u = [...new Set(ids.filter(Boolean))];
+  if (!u.length) return {};
+  const { data, error } = await supa().rpc("notas_clientes", { p_clientes: u });
+  if (error || !data) return {};
+  return Object.fromEntries((data as { cliente_id: string; media: number; qtd: number }[]).map((x) => [x.cliente_id, { media: Number(x.media), qtd: Number(x.qtd) }]));
+}
+/** notas que o profissional já deu aos clientes, por agendamento */
+export async function notasDadas(fid: string): Promise<Record<string, AvaliacaoCliente>> {
+  const { data, error } = await supa().from("avaliacoes_clientes").select("*").eq("fornecedor_id", fid);
+  if (error) return {};
+  return Object.fromEntries((data as AvaliacaoCliente[]).map((a) => [a.reserva_id, a]));
 }

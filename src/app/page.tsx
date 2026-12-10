@@ -85,7 +85,7 @@ export default function Busca() {
           <div>{p.agenda_online && <div className="label" style={{ marginBottom: 6 }}>{times.length ? `Livre ${date === today() ? "hoje" : fmtDate(date!)} · ${svc.nome}` : data ? `Sem horários livres ${data === today() ? "hoje" : "neste dia"}` : "Sem horários livres no momento"}</div>}
             {meu ? <p className="muted" style={{ fontSize: ".85rem" }}>Este é o seu negócio. Para agendar clientes, use como profissional.</p>
             : !p.agenda_online ? <p className="muted" style={{ fontSize: ".85rem" }}>Este profissional agenda pelo WhatsApp.</p>
-            : <div className="slots">{times.slice(0, 6).map((t) => <button key={t} className="slot" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: svc.id, data: date!, hora: t })}>{t}</button>)}
+            : <div className="slots">{times.slice(0, 6).map((t) => <button key={t} className="slot" onClick={() => app.agendar({ fornecedorId: p.id, data: date!, hora: t })}>{t}</button>)}
               {times.length > 6 && <Link className="slot" style={{ textDecoration: "none" }} href={`/f/${p.slug}`}>+{times.length - 6}</Link>}</div>}</div>
           <div className="foot"><span className="muted" style={{ fontSize: ".85rem" }}>{from === null ? <>Preço <b style={{ color: "var(--ink)" }}>a combinar</b></> : <>a partir de <b className="price" style={{ color: "var(--ink)" }}>{brl(from)}</b></>}</span>
             <span className="row" style={{ gap: 6 }}><Link className="btn sm" href={`/f/${p.slug}`}>Ver perfil</Link>

@@ -130,78 +130,42 @@ function AbaClientes({ p, rs, clis, vinc, rem, setRem }: { p: Fornecedor; rs: Re
 
 function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
   const app = useApp(); const router = useRouter();
-  const [draft, setDraft] = useState<Servico[] | null>(null);
-  /** janela de novo serviço: "salvar" grava direto; "lista" só junta na lista que está sendo editada */
-  const [janela, setJanela] = useState<"salvar" | "lista" | null>(novo ? "salvar" : null);
-  const mover = (i: number, d: number) => { const l = draft!.slice(); const j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; setDraft(l); };
-  const [env, setEnv] = useState(false);
+  /** janela aberta: serviço novo ou um serviço existente sendo editado */
+  const [janela, setJanela] = useState<{ s?: Servico } | null>(novo ? {} : null);
   useEffect(() => { if (novo) router.replace(`/f/${p.slug}?aba=servicos`, { scroll: false }); }, [novo, router]);
-  const upd = (id: string, k: keyof Servico, v: string | number | boolean) => setDraft(draft!.map((s) => (s.id === id ? { ...s, [k]: k === "nome" || k === "descricao" || k === "a_combinar" || k === "dur_a_combinar" ? v : Number(v) || 0 } : s)));
-  const durH = (s: Servico) => Math.floor(s.duracao / 60), durM = (s: Servico) => s.duracao % 60;
+  const linha = (s: Servico, ordem: number) => ({ id: s.id, fornecedor_id: p.id, nome: s.nome.trim(), descricao: (s.descricao || "").trim(), duracao: s.duracao, preco: s.a_combinar ? 0 : s.preco, a_combinar: s.a_combinar, dur_a_combinar: s.dur_a_combinar, ordem });
 
   async function reordenar(l: Servico[]) {
-    const { error } = await supa().from("servicos").upsert(l.map((s, i) => ({ id: s.id, fornecedor_id: p.id, nome: s.nome, descricao: s.descricao || "", duracao: s.duracao, preco: s.preco, a_combinar: s.a_combinar, dur_a_combinar: s.dur_a_combinar, ordem: i })));
+    const { error } = await supa().from("servicos").upsert(l.map((s, i) => linha(s, i)));
     if (error) { app.toast(msgErro(error)); return; }
     await app.recarregar(); app.toast("Ordem salva.");
   }
-
-  async function salvar() {
-    if (!draft) return;
-    const erro = conferirServicos(draft); if (erro) { app.toast(erro); return; }
-    setEnv(true);
-    try {
-      const fora = p.servicos.filter((s) => !draft.find((d) => d.id === s.id)).map((s) => s.id);
-      if (fora.length) { const { error } = await supa().from("servicos").delete().in("id", fora); if (error) throw error; }
-      if (draft.length) {
-        const { error } = await supa().from("servicos").upsert(draft.map((s, i) => ({ id: s.id, fornecedor_id: p.id, nome: s.nome.trim(), descricao: (s.descricao || "").trim(), duracao: s.duracao, preco: s.a_combinar ? 0 : s.preco, a_combinar: s.a_combinar, dur_a_combinar: s.dur_a_combinar, ordem: i })));
-        if (error) throw error;
-      }
-      setDraft(null); await app.recarregar(); app.toast("Serviços salvos.");
-    } catch (e) { app.toast(msgErro(e)); } finally { setEnv(false); }
+  async function gravar(n: Servico) {
+    const ed = janela?.s;
+    const { error } = ed ? await supa().from("servicos").update(linha(n, ed.ordem)).eq("id", ed.id) : await supa().from("servicos").insert(linha(n, p.servicos.length));
+    if (error) { app.toast(msgErro(error)); return; }
+    setJanela(null); await app.recarregar(); app.toast(ed ? "Serviço salvo." : "Serviço adicionado.");
+  }
+  async function excluir(sv: Servico) {
+    const { error } = await supa().from("servicos").delete().eq("id", sv.id);
+    if (error) { app.toast(msgErro(error)); return; }
+    setJanela(null); await app.recarregar(); app.toast("Serviço excluído.");
   }
 
-  if (draft) return (
-    <div className="card stack"><div className="secthead"><h3>Editando serviços</h3></div>
-      <div className="tablewrap"><table className="svcs edit"><thead><tr><th>Serviço</th><th style={{ width: 190 }}>Duração</th><th style={{ width: 170 }}>Preço (R$)</th><th style={{ width: 120 }}>Ordem</th></tr></thead><tbody>
-        {draft.map((s, i) => <tr key={s.id}>
-          <td><input aria-label="Nome do serviço" data-svc={s.id} placeholder="Nome do serviço" value={s.nome} onChange={(e) => upd(s.id, "nome", e.target.value)} />
-            <textarea aria-label="Descrição do serviço" className="svcdesc" rows={2} maxLength={300} placeholder="Descrição (opcional): o que está incluso, observações…" value={s.descricao || ""} onChange={(e) => upd(s.id, "descricao", e.target.value)} /></td>
-          <td><div className="row" style={{ flexWrap: "nowrap", gap: 4 }}>
-            <select aria-label="Horas" value={durH(s)} onChange={(e) => upd(s.id, "duracao", Number(e.target.value) * 60 + durM(s))}>{Array.from({ length: 13 }, (_, h) => <option key={h} value={h}>{h}h</option>)}</select>
-            <select aria-label="Minutos" value={durM(s)} onChange={(e) => upd(s.id, "duracao", durH(s) * 60 + Number(e.target.value))}>{[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((m) => <option key={m} value={m}>{m}min</option>)}</select></div>
-            <label className="row" style={{ gap: 6, flexWrap: "nowrap", fontSize: ".85rem", marginTop: 4 }}><input type="checkbox" checked={s.dur_a_combinar} onChange={(e) => upd(s.id, "dur_a_combinar", e.target.checked)} />A combinar</label>
-            {s.dur_a_combinar && <span className="muted" style={{ fontSize: ".75rem" }}>O tempo acima fica reservado na agenda.</span>}</td>
-          <td><div className="stack" style={{ gap: 4 }}>
-            {!s.a_combinar && <input type="number" min="0" step="0.01" aria-label="Preço" value={s.preco} onChange={(e) => upd(s.id, "preco", e.target.value)} />}
-            <label className="row" style={{ gap: 6, flexWrap: "nowrap", fontSize: ".85rem" }}><input type="checkbox" checked={s.a_combinar} onChange={(e) => upd(s.id, "a_combinar", e.target.checked)} />A combinar</label></div></td>
-          <td><div className="svcord">
-            <button className="btn sm" aria-label="Subir" title="Subir" disabled={i === 0} onClick={() => mover(i, -1)}>↑</button>
-            <button className="btn sm" aria-label="Descer" title="Descer" disabled={i === draft.length - 1} onClick={() => mover(i, 1)}>↓</button>
-            <button className="btn sm danger" aria-label="Remover" title="Remover" onClick={() => setDraft(draft.filter((x) => x.id !== s.id))}>✕</button></div></td></tr>)}
-      </tbody></table></div>
-      <p className="muted" style={{ fontSize: ".85rem", margin: 0 }}>Use as setas ↑ ↓ para escolher a ordem em que os serviços aparecem na sua página.</p>
-      <div className="row"><button className="btn" onClick={() => setJanela("lista")}>+ Adicionar serviço</button></div>
-      <div className="row"><button className="btn primary" onClick={salvar} disabled={env}>{env ? "Salvando…" : "Salvar serviços"}</button><button className="btn" onClick={() => setDraft(null)}>Cancelar</button></div>
-      {janela && <NovoServico p={p} fechar={() => setJanela(null)} pronto={async (n) => { setDraft([...draft, n]); setJanela(null); }} />}
-    </div>
-  );
   return (
     <div className="card stack"><div className="secthead"><h3>Serviços e preços</h3>
-      <div className="row"><button className="btn sm primary" onClick={() => setJanela("salvar")}>+ Adicionar serviço</button><button className="btn sm" onClick={() => setDraft(p.servicos.map((s) => ({ ...s })))}>Editar serviços</button></div></div>
+      <div className="row"><button className="btn sm primary" onClick={() => setJanela({})}>+ Adicionar serviço</button></div></div>
       {!p.servicos.length ? <div className="empty">Nenhum serviço cadastrado ainda. Clique em <b>+ Adicionar serviço</b> para criar o primeiro, com nome, duração e preço (ou preço a combinar).</div> : (
-        <>{p.servicos.length > 1 && <p className="muted" style={{ fontSize: ".85rem", margin: 0 }}>Segure em <b>⠿</b> e arraste para mudar a ordem em que os serviços aparecem.</p>}
+        <>{p.servicos.length > 1 && <p className="muted" style={{ fontSize: ".85rem", margin: 0 }}>Segure em <b>⠿</b> e arraste para mudar a ordem em que os serviços aparecem. Para mudar um serviço, toque em <b>Editar</b> nele.</p>}
         <Arrastavel itens={p.servicos} aoSoltar={reordenar} render={(s, alca) => (
           <div className="svcbloco">{alca}
             <div className="svcb-nome"><b>{s.nome}</b>{s.descricao && <div className="muted svcd">{s.descricao}</div>}</div>
             <div className="svcb-info"><span>{s.dur_a_combinar ? <>A combinar <span className="muted">(reserva {fmtDur(s.duracao)})</span></> : fmtDur(s.duracao)}</span>
               <b className="price">{precoTxt(s)}</b>
-              {p.pag_modo !== "nenhum" && <small className="muted">Antecipado: {s.a_combinar || s.dur_a_combinar ? "nada" : brl(exigido(p, s.preco))}</small>}</div>
+              {p.pag_modo !== "nenhum" && <small className="muted">Antecipado: {s.a_combinar || s.dur_a_combinar ? "nada" : brl(exigido(p, s.preco))}</small>}
+              <button className="btn sm" onClick={() => setJanela({ s })} aria-label={`Editar ${s.nome}`}>Editar</button></div>
           </div>)} /></>)}
-      {janela && <NovoServico p={p} fechar={() => setJanela(null)} pronto={async (n) => {
-        const { error } = await supa().from("servicos").insert({ id: n.id, fornecedor_id: p.id, nome: n.nome, descricao: n.descricao, duracao: n.duracao, preco: n.a_combinar ? 0 : n.preco, a_combinar: n.a_combinar, dur_a_combinar: n.dur_a_combinar, ordem: p.servicos.length });
-        if (error) { app.toast(msgErro(error)); return; }
-        setJanela(null); await app.recarregar(); app.toast("Serviço adicionado.");
-      }} />}
+      {janela && <NovoServico p={p} inicial={janela.s} fechar={() => setJanela(null)} pronto={gravar} excluir={janela.s ? () => excluir(janela.s!) : undefined} />}
     </div>
   );
 }
@@ -240,11 +204,12 @@ function conferirServicos(l: Servico[]): string {
   return "";
 }
 
-/** janela com os campos de um serviço novo */
-function NovoServico({ p, fechar, pronto }: { p: Fornecedor; fechar: () => void; pronto: (s: Servico) => Promise<void> }) {
+/** janela com os campos de um serviço (novo ou sendo editado) */
+function NovoServico({ p, inicial, fechar, pronto, excluir }: { p: Fornecedor; inicial?: Servico; fechar: () => void; pronto: (s: Servico) => Promise<void>; excluir?: () => Promise<void> }) {
   const app = useApp();
-  const [s, setS] = useState<Servico>({ id: crypto.randomUUID(), fornecedor_id: p.id, nome: "", descricao: "", duracao: 60, preco: 0, a_combinar: false, dur_a_combinar: false, ordem: 0 });
+  const [s, setS] = useState<Servico>(inicial ? { ...inicial } : { id: crypto.randomUUID(), fornecedor_id: p.id, nome: "", descricao: "", duracao: 60, preco: 0, a_combinar: false, dur_a_combinar: false, ordem: 0 });
   const [env, setEnv] = useState(false);
+  const [confExc, setConfExc] = useState(false);
   const h = Math.floor(s.duracao / 60), m = s.duracao % 60;
   async function ok() {
     const n = { ...s, nome: s.nome.trim(), descricao: (s.descricao || "").trim() };
@@ -254,8 +219,8 @@ function NovoServico({ p, fechar, pronto }: { p: Fornecedor; fechar: () => void;
   return (
     <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) fechar(); }}>
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="nsTit">
-        <h2 id="nsTit" style={{ fontSize: "1.3rem" }}>Novo serviço</h2>
-        <label className="field"><span>Nome do serviço</span><input autoFocus value={s.nome} onChange={(e) => setS({ ...s, nome: e.target.value })} placeholder="Ex.: Corte masculino" /></label>
+        <h2 id="nsTit" style={{ fontSize: "1.3rem" }}>{inicial ? "Editar serviço" : "Novo serviço"}</h2>
+        <label className="field"><span>Nome do serviço</span><input autoFocus={!inicial} value={s.nome} onChange={(e) => setS({ ...s, nome: e.target.value })} placeholder="Ex.: Corte masculino" /></label>
         <label className="field"><span>Descrição (opcional)</span><textarea rows={3} maxLength={300} value={s.descricao || ""} onChange={(e) => setS({ ...s, descricao: e.target.value })} placeholder="O que está incluso, observações…" /></label>
         <div className="field"><span>Duração</span>
           <div className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
@@ -266,7 +231,11 @@ function NovoServico({ p, fechar, pronto }: { p: Fornecedor; fechar: () => void;
         <div className="field"><span>Preço (R$)</span>
           {!s.a_combinar && <input type="number" min="0" step="0.01" inputMode="decimal" value={s.preco || ""} placeholder="0,00" onChange={(e) => setS({ ...s, preco: Number(e.target.value) || 0 })} />}
           <label className="row" style={{ gap: 6, flexWrap: "nowrap", fontSize: ".9rem" }}><input type="checkbox" checked={s.a_combinar} onChange={(e) => setS({ ...s, a_combinar: e.target.checked })} />Preço a combinar</label></div>
-        <div className="row"><button className="btn primary" onClick={ok} disabled={env}>{env ? "Salvando…" : "Adicionar serviço"}</button><button className="btn" onClick={fechar}>Cancelar</button></div>
+        <div className="row"><button className="btn primary" onClick={ok} disabled={env}>{env ? "Salvando…" : inicial ? "Salvar" : "Adicionar serviço"}</button><button className="btn" onClick={fechar}>Cancelar</button></div>
+        {excluir && (confExc
+          ? <div className="row" style={{ alignItems: "center" }}><span className="muted" style={{ fontSize: ".88rem" }}>Excluir este serviço? Os agendamentos já feitos continuam na agenda.</span>
+              <button className="btn sm danger" disabled={env} onClick={async () => { setEnv(true); try { await excluir(); } finally { setEnv(false); } }}>Sim, excluir</button><button className="btn sm" onClick={() => setConfExc(false)}>Não</button></div>
+          : <div className="row"><button className="btn sm danger" onClick={() => setConfExc(true)}>Excluir serviço</button></div>)}
       </div>
     </div>
   );

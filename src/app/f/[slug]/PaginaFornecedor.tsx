@@ -198,7 +198,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
                 info={(ds) => { const open = isOpen(p, ds); const n = ds >= t && open ? slots(p, ds, svc.duracao, oc).length : 0; return { dis: ds < t || !open, livres: n, aberto: open }; }} />
               <div className="field"><span>{data === t ? "Hoje" : fmtDate(data)}</span>
                 {free.length
-                  ? <div className="slots">{free.map((h) => <button key={h} className="slot" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: svc.id, data, hora: h })}>{h}</button>)}</div>
+                  ? <div className="slots">{free.map((h) => <button key={h} className="slot" onClick={() => app.agendar({ fornecedorId: p.id, data, hora: h })}>{h}</button>)}</div>
                   : <p className="muted" style={{ fontSize: ".88rem" }}>{isOpen(p, data) ? "Sem horários livres neste dia." : "Fechado neste dia."} Escolha outro dia com ponto verde.</p>}
               </div>
               {!mine && <p className="muted" style={{ fontSize: ".82rem" }}>{(PAGAMENTOS_ATIVOS ? pagTexto(p) + ". " : "") + remTexto(p) + "."}</p>}

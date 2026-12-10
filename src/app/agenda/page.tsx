@@ -5,12 +5,12 @@ import { useApp } from "@/components/App";
 import { Protegido } from "@/components/Protegido";
 import { Ticket } from "@/components/Ticket";
 import { Avatar, Carregando, Semana, type EstadoSemana } from "@/components/ui";
-import { fornecedoresPorIds, reservasDoCliente } from "@/lib/dados";
+import { fornecedoresPorIds, minhasAvaliacoes, reservasDoCliente } from "@/lib/dados";
 import { supa } from "@/lib/supabase/client";
 import { fmtDate, today } from "@/lib/datas";
 import { msgErro } from "@/lib/formato";
 import { isPast, statusReal, vivo } from "@/lib/regras";
-import type { Fornecedor, Reserva } from "@/lib/tipos";
+import type { Avaliacao, Fornecedor, Reserva } from "@/lib/tipos";
 
 export default function Page() { return <Protegido><AgendaCliente /></Protegido>; }
 
@@ -18,6 +18,8 @@ function AgendaCliente() {
   const app = useApp(); const c = app.perfil!;
   const [rs, setRs] = useState<Reserva[] | null>(null);
   const [fs, setFs] = useState<Record<string, Fornecedor>>({});
+  /** avaliações que a pessoa já deu, por agendamento */
+  const [avs, setAvs] = useState<Record<string, Avaliacao>>({});
   /** profissionais em que a pessoa marcou "Sou cliente" */
   const [vinc, setVinc] = useState<{ fornecedor_id: string; ativo: boolean }[]>([]);
   const [w, setW] = useState<EstadoSemana>({ anchor: today(), exp: false, sel: null });
@@ -33,6 +35,7 @@ function AgendaCliente() {
         const r = await reservasDoCliente(c.id);
         const { data: v } = await supa().from("vinculos").select("fornecedor_id, ativo").eq("cliente_id", c.id);
         const vs = (v || []) as { fornecedor_id: string; ativo: boolean }[];
+        minhasAvaliacoes(c.id).then(setAvs);
         const f = await fornecedoresPorIds([...new Set([...r.map((x) => x.fornecedor_id), ...vs.map((x) => x.fornecedor_id)])]);
         setFs(Object.fromEntries(f.map((x) => [x.id, x]))); setVinc(vs); setRs(r);
       } catch (e) { app.toast(msgErro(e)); setRs([]); }
@@ -50,7 +53,8 @@ function AgendaCliente() {
   const fora = new Set(vinc.filter((x) => !x.ativo).map((x) => x.fornecedor_id));
   const pids = [...new Set([...rs.map((b) => b.fornecedor_id), ...vinc.filter((x) => x.ativo).map((x) => x.fornecedor_id)])].filter((id) => id !== app.fornecedor?.id && !fora.has(id));
   const asProv = !!app.fornecedor;
-  const tk = (b: Reserva) => <Ticket key={b.id} b={b} ctx="cliente" f={fs[b.fornecedor_id]} />;
+  const tk = (b: Reserva) => <Ticket key={b.id} b={b} ctx="cliente" f={fs[b.fornecedor_id]} av={avs[b.id] || null}
+    onAvaliou={(a) => setAvs((x) => { const n = { ...x }; if (a) n[b.id] = a; else delete n[b.id]; return n; })} />;
 
   return (
     <>

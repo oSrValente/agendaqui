@@ -10,6 +10,7 @@ import { exigido, isOpen, nextFree, servicoMaisCurto, slots } from "@/lib/regras
 import { PRAZO_MIN } from "@/lib/constantes";
 import { supa } from "@/lib/supabase/client";
 import type { Fornecedor, Ocupado, Perfil, Reserva } from "@/lib/tipos";
+import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 
 const num = (r: Reserva): Reserva => ({ ...r, exigido: Number(r.exigido), preco: Number(r.preco), pago: Number(r.pago) });
 
@@ -228,9 +229,15 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
         const msg = `Olá! Pedi um horário pelo ${MARCA.nome}: ${nomes}, ${fmtDate(data)} às ${horaOk}. Podemos combinar ${total.a_combinar && total.dur_a_combinar ? "o valor e o tempo" : total.a_combinar ? "o valor" : "o tempo"}?`;
         app.aviso("Pedido enviado", `${nomes} em ${fmtDate(data)} às ${horaOk}. O horário fica reservado até ${f.nome} confirmar. Mande uma mensagem pelo WhatsApp para combinar ${total.a_combinar ? "o valor" : "o tempo"}.`,
           digits(f.telefone).length >= 10 ? { acao: { texto: "Mandar mensagem no WhatsApp", href: waUrl(f.telefone, msg), wa: true } } : undefined);
-      } else if (r.status === "pendente") { abrirPagamento([num(r)], f); }
+      } else if (r.status === "pendente" && PAGAMENTOS_ATIVOS) { abrirPagamento([num(r)], f); }
       else if (own) { fechar(); avisoProf("Agendamento confirmado", `${nomes} em ${fmtDate(data)} às ${horaOk}`); }
-      else { fechar(); app.aviso("Agendamento confirmado", `${nomes} em ${fmtDate(data)} às ${horaOk}.`); }
+      else {
+        fechar();
+        const pedido = r.status === "pendente";
+        const msg = `Olá! ${pedido ? "Pedi" : "Agendei"} um horário pelo ${MARCA.nome}: ${nomes}, ${fmtDate(data)} às ${horaOk}.${pedido ? " Fico no aguardo da sua confirmação." : " Até lá!"}`;
+        app.aviso(pedido ? "Pedido enviado" : "Agendamento confirmado", `${nomes} em ${fmtDate(data)} às ${horaOk}.${pedido ? ` O horário fica reservado até ${f.nome} confirmar.` : ""} Avise ${f.nome} pelo WhatsApp.`,
+          digits(f.telefone).length >= 10 ? { acao: { texto: "Avisar o profissional no WhatsApp", href: waUrl(f.telefone, msg), wa: true } } : undefined);
+      }
     } catch (e) {
       app.toast(msgErro(e));
       await recarregarOcupados(f.id);
@@ -269,13 +276,17 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
     const pagar = feitos.filter((r) => r.status === "pendente" && !r.a_combinar && !r.dur_a_combinar);
     const pedidos = feitos.filter((r) => r.status === "pendente" && (r.a_combinar || r.dur_a_combinar));
     if (own) { fechar(); avisoProf("Agendamentos confirmados", lista); return; }
-    if (pagar.length) { abrirPagamento(pagar, f); return; }
+    if (pagar.length && PAGAMENTOS_ATIVOS) { abrirPagamento(pagar, f); return; }
     fechar();
     if (pedidos.length) {
       const msg = `Olá! Pedi horários pelo ${MARCA.nome}: ${lista}. Podemos combinar os detalhes?`;
       app.aviso("Pedido enviado", `${lista}. Os horários ficam reservados até ${f.nome} confirmar. Mande uma mensagem pelo WhatsApp para combinar.`,
         digits(f.telefone).length >= 10 ? { acao: { texto: "Mandar mensagem no WhatsApp", href: waUrl(f.telefone, msg), wa: true } } : undefined);
-    } else app.aviso("Agendamentos confirmados", lista + ".");
+    } else {
+      const msg = `Olá! Agendei pelo ${MARCA.nome}: ${lista}. Até lá!`;
+      app.aviso("Agendamentos confirmados", `${lista}. Avise ${f.nome} pelo WhatsApp.`,
+        digits(f.telefone).length >= 10 ? { acao: { texto: "Avisar o profissional no WhatsApp", href: waUrl(f.telefone, msg), wa: true } } : undefined);
+    }
   }
 
   return (
@@ -362,7 +373,7 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
         {escolhido && combinar && !own && !editar && (
           <div className="payinfo"><span>{total.a_combinar && total.dur_a_combinar ? <>O preço e o tempo são <b>a combinar</b>.</> : total.a_combinar ? <>O preço é <b>a combinar</b>.</> : <>O tempo do serviço é <b>a combinar</b>.</>} O horário fica reservado até o profissional confirmar. Depois de pedir, mande uma mensagem pelo WhatsApp para combinar.</span></div>
         )}
-        {escolhido && ex > 0 && !editar && (
+        {escolhido && ex > 0 && !editar && PAGAMENTOS_ATIVOS && (
           <div className="payinfo"><span>
             {f.pag_modo === "integral"
               ? <>Este profissional confirma o horário após o pagamento integral de <b>{brl(ex)}</b>.</>

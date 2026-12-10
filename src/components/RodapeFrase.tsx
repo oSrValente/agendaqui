@@ -6,5 +6,5 @@ import { MARCA } from "@/config/marca";
 export function RodapeFrase() {
   const path = usePathname();
   if (path?.startsWith("/painel")) return <span />;
-  return <span>{MARCA.nome} · {MARCA.descricao}</span>;
+  return <span><b className="assinatura">Marcou, tá marcado.</b> {MARCA.nome} · {MARCA.descricao}</span>;
 }

@@ -15,9 +15,11 @@ import { CATS, DIAS_LONG, MAPSRE, MAXPORT, ORDEM, UFN } from "@/lib/constantes";
 import { useCidades } from "@/lib/cidades";
 import { supa } from "@/lib/supabase/client";
 import type { Fornecedor, Horarios, PagModo, Perfil, Reserva, Servico } from "@/lib/tipos";
+import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 
 /** abas de gestão que aparecem na página do profissional (quando é a página dele) */
-export const ABAS_GESTAO: [string, string][] = [["clientes", "Clientes"], ["servicos", "Serviços e preços"], ["agenda", "Dias e horários"], ["pagamento", "Regras e pagamento"], ["fotos", "Portfólio"], ["perfil", "Perfil e Google"]];
+export const ABAS_GESTAO: [string, string][] = ([["clientes", "Clientes"], ["servicos", "Serviços e preços"], ["agenda", "Dias e horários"], ["pagamento", "Regras e pagamento"], ["fotos", "Portfólio"], ["perfil", "Perfil e Google"]] as [string, string][])
+  .filter(([k]) => PAGAMENTOS_ATIVOS || k !== "pagamento");
 
 /** carrega as reservas (usadas por Clientes e Dias e horários) e mostra a aba pedida */
 export function AbaGestao({ p, aba, novo }: { p: Fornecedor; aba: string; novo: boolean }) {
@@ -40,7 +42,7 @@ export function AbaGestao({ p, aba, novo }: { p: Fornecedor; aba: string; novo: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.id, app.versao]);
   if (aba === "servicos") return <AbaServicos p={p} novo={novo} />;
-  if (aba === "pagamento") return <AbaPagamento p={p} />;
+  if (aba === "pagamento" && PAGAMENTOS_ATIVOS) return <AbaPagamento p={p} />;
   if (aba === "fotos") return <AbaFotos p={p} />;
   if (!rs) return <Carregando />;
   if (aba === "perfil") return <AbaPerfil p={p} rs={rs} />;

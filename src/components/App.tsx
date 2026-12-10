@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { supa } from "@/lib/supabase/client";
 import type { Fornecedor, Perfil, PerfilPrivado, Reserva, Tema } from "@/lib/tipos";
 import { fornecedorPorId } from "@/lib/dados";
@@ -9,6 +9,7 @@ import { definirPixSimulado } from "@/lib/regras";
 import { ModalAgendar, type AgendarOpts } from "./ModalAgendar";
 import { ModalPagar } from "./ModalPagar";
 import { Lightbox } from "./Lightbox";
+import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 
 type Sessao = {
   carregando: boolean;
@@ -52,9 +53,15 @@ function aplicarTema(t: Tema) {
 }
 const ler = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const gravar = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } };
+const apagar = (k: string) => { try { localStorage.removeItem(k); } catch { /* sem armazenamento */ } };
+/** agendamento escolhido antes de entrar na conta: reabre sozinho quando a pessoa volta (vale por 2 horas) */
+const PENDENTE = "agendarPendente";
+function lerPendente(): { o: AgendarOpts; em: number; pag: string } | null {
+  try { const x = JSON.parse(ler(PENDENTE) || "null"); return x && Date.now() - x.em < 2 * 3600e3 ? x : null; } catch { return null; }
+}
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const router = useRouter();
+  const router = useRouter(); const pathname = usePathname();
   const [s, setS] = useState<Sessao>({ carregando: true, uid: null, email: null, perfil: null, privado: null, fornecedor: null, precisaCompletar: false });
   const [modo, setModoSt] = useState<"cliente" | "fornecedor">("fornecedor");
   const [temaVisitante, setTemaVisitante] = useState<Tema>("claro");
@@ -114,14 +121,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const recarregar = useCallback(async () => { await carregar(); setVersao((v) => v + 1); }, [carregar]);
 
   const agendar = useCallback((o: AgendarOpts) => {
-    if (!s.uid) {
-      toast("Entre ou crie uma conta para agendar.");
-      router.push("/entrar?volta=" + encodeURIComponent(location.pathname + location.search));
-      return;
-    }
-    if (s.precisaCompletar) { router.push("/entrar?completar=1"); return; }
+    const volta = encodeURIComponent(location.pathname + location.search);
+    if (!s.uid || s.precisaCompletar) gravar(PENDENTE, JSON.stringify({ o, em: Date.now(), pag: location.pathname }));
+    if (!s.uid) { router.push("/entrar?aba=criar&motivo=agendar&volta=" + volta); return; }
+    if (s.precisaCompletar) { router.push("/entrar?completar=1&motivo=agendar&volta=" + volta); return; }
     setFoto(null); setPagar(null); setAgendar(o);
   }, [s.uid, s.precisaCompletar, router, toast]);
+
+  // voltou da criação da conta: abre o agendamento que a pessoa tinha escolhido
+  useEffect(() => {
+    if (s.carregando || !s.uid || !s.perfil || pathname.startsWith("/entrar")) return;
+    const x = lerPendente(); if (!x) { apagar(PENDENTE); return; }
+    if (x.pag !== pathname) return;
+    apagar(PENDENTE); setFoto(null); setPagar(null); setAgendar(x.o);
+  }, [s.carregando, s.uid, s.perfil, pathname]);
 
   const pagar = useCallback(async (r: Reserva, f?: Fornecedor) => {
     const forn = f || (await fornecedorPorId(r.fornecedor_id));
@@ -176,7 +189,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     <AppCtx.Provider value={valor}>
       {children}
       {agendarSt && <ModalAgendar opts={agendarSt} fechar={() => setAgendar(null)} abrirPagamento={(rs, f) => { setAgendar(null); setPagar({ r: rs[0], f, fila: rs.slice(1) }); }} />}
-      {pagarSt && <ModalPagar key={pagarSt.r.id} r={pagarSt.r} f={pagarSt.f} restam={pagarSt.fila?.length || 0}
+      {pagarSt && PAGAMENTOS_ATIVOS && <ModalPagar key={pagarSt.r.id} r={pagarSt.r} f={pagarSt.f} restam={pagarSt.fila?.length || 0}
         fechar={() => setPagar(pagarSt.fila?.length ? { r: pagarSt.fila[0], f: pagarSt.f, fila: pagarSt.fila.slice(1) } : null)} />}
       {fotoSt && <Lightbox {...fotoSt} setI={(i) => setFoto({ ...fotoSt, i })} fechar={() => setFoto(null)} />}
       {avisoSt && (

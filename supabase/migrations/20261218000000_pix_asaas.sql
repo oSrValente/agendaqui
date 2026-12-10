@@ -1,4 +1,4 @@
--- Pix de verdade pelo Asaas.
+-- Pix de verdade pelo Asaas. Pode rodar com os pagamentos pausados: nada muda no site até religar.
 -- O AgendAqui tem uma conta Asaas (CNPJ). Cada profissional ganha uma subconta; a cobrança Pix nasce na conta
 -- do AgendAqui e o Asaas divide sozinho (split): a parte do profissional cai na subconta dele.
 -- Quem grava aqui é só o servidor do site (chave service_role). O navegador só lê o que é seu.
@@ -60,11 +60,14 @@ create policy "cobranca: fornecedor lê" on public.cobrancas for select
 -- 5) comissão do AgendAqui em cada Pix (0 = tudo para o profissional, tirando a taxa do Asaas)
 insert into public.config (chave, valor) values ('comissao_pct', '0'::jsonb) on conflict (chave) do nothing;
 
--- 6) quanto pagar antes: com o Pix simulado, vale a regra do profissional (como antes).
+-- 6) quanto pagar antes: nada enquanto os pagamentos estiverem pausados (config pagamentos_ativos).
 --    Com o Pix de verdade, só cobra antes quem tem conta de recebimento; os outros recebem no local.
+--    O Pix simulado ("Já paguei") deixa de valer.
+update public.config set valor = 'false'::jsonb where chave = 'pagamento_simulado';
 create or replace function public._exigido(f public.fornecedores, preco numeric) returns numeric
 language sql stable security definer set search_path = public as $$
   select case
+    when not coalesce((select (valor::text)::boolean from public.config where chave = 'pagamentos_ativos'), true) then 0
     when not f.recebe_pix and not coalesce((select (valor::text)::boolean from public.config where chave = 'pagamento_simulado'), true) then 0
     else case f.pag_modo when 'integral' then preco
                          when 'parcial' then round(preco * f.pag_percentual / 100.0, 2)

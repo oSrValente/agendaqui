@@ -1,10 +1,11 @@
 "use client";
 import { supa } from "./supabase/client";
-import type { Fornecedor, Ocupado, Perfil, Reserva } from "./tipos";
+import type { Avaliacao, Fornecedor, Ocupado, Perfil, Reserva } from "./tipos";
+import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 
 const SEL_FORN = "*, servicos(*), portfolio(*)";
 /** quem não entrou na conta não pode ler telefone, endereço, mapa e Pix (o banco recusa) */
-const SEL_PUBLICO = "id, dono_id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, bloqueios, bloqueios_h, agenda_online, tem_endereco, pag_modo, pag_percentual, recebe_pix, rem_permite, rem_horas, port_cats, intervalo, intervalo_auto, dur_min, servicos(*), portfolio(*)";
+const SEL_PUBLICO = "id, dono_id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, bloqueios, bloqueios_h, agenda_online, tem_endereco, pag_modo, pag_percentual, recebe_pix, rem_permite, rem_horas, port_cats, nota_media, nota_qtd, intervalo, intervalo_auto, dur_min, servicos(*), portfolio(*)";
 async function sel() { const { data } = await supa().auth.getSession(); return data.session ? SEL_FORN : SEL_PUBLICO; }
 
 function arrumar(f: Fornecedor): Fornecedor {
@@ -18,6 +19,8 @@ function arrumar(f: Fornecedor): Fornecedor {
   f.port_cats = f.port_cats || [];
   f.categorias = f.categorias?.length ? f.categorias : [f.categoria];
   f.telefone = f.telefone || ""; f.endereco = f.endereco || ""; f.maps_link = f.maps_link || ""; f.pix = f.pix || "";
+  if (!PAGAMENTOS_ATIVOS) f.pag_modo = "nenhum"; // pagamentos pausados: regra guardada no banco, mas não vale
+  f.nota_media = f.nota_media == null ? null : Number(f.nota_media); f.nota_qtd = Number(f.nota_qtd) || 0;
   f.geo_lat = f.geo_lat ?? null; f.geo_lng = f.geo_lng ?? null;
   return f;
 }
@@ -122,4 +125,18 @@ export async function numerosComunidade(): Promise<Numeros | null> {
   const { data, error } = await supa().rpc("numeros_comunidade");
   if (error || !data) return null;
   return { profissionais: Number(data.profissionais) || 0, clientes: Number(data.clientes) || 0, agendamentos: data.agendamentos == null ? null : Number(data.agendamentos) || 0 };
+}
+
+/** avaliações que a pessoa já deu, por agendamento */
+export async function minhasAvaliacoes(uid: string): Promise<Record<string, Avaliacao>> {
+  const { data, error } = await supa().from("avaliacoes").select("*").eq("cliente_id", uid);
+  if (error) return {};
+  return Object.fromEntries((data as Avaliacao[]).map((a) => [a.reserva_id, a]));
+}
+/** avaliações públicas de um profissional (primeiro nome e foto de quem avaliou) */
+export type AvaliacaoPublica = { id: string; nota: number; comentario: string; criado_em: string; servico: string; nome: string; foto: string };
+export async function avaliacoesDoFornecedor(fid: string): Promise<AvaliacaoPublica[]> {
+  const { data, error } = await supa().rpc("avaliacoes_do_fornecedor", { p_fornecedor: fid, p_limite: 200 });
+  if (error) return [];
+  return data as AvaliacaoPublica[];
 }

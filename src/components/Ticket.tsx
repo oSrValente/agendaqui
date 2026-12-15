@@ -8,7 +8,7 @@ import { rpc } from "@/lib/dados";
 import { addDays, fmtDate, hhmm, msAte, today, toHM, toMin } from "@/lib/datas";
 import { brl, digits, msgErro, precoTxt, waUrl } from "@/lib/formato";
 import { MARCA } from "@/config/marca";
-import { aCombinar, isPast, mapsUrl, podeRemarcar, statusReal, vivo } from "@/lib/regras";
+import { aCombinar, devolveAoCancelar, isPast, mapsUrl, podeRemarcar, statusReal, vivo } from "@/lib/regras";
 import { PRAZO_MIN } from "@/lib/constantes";
 import type { Avaliacao, AvaliacaoCliente, Fornecedor, Perfil, Reserva } from "@/lib/tipos";
 import { EscolherEstrelas, Estrelas, Estrelinhas } from "./Estrelas";
@@ -85,7 +85,10 @@ export function Ticket({ b, ctx, f, cli, av, onAvaliou }: { b: Reserva; ctx: "cl
   else if (!PAGAMENTOS_ATIVOS) payLine = null; // pagamentos pausados: nada sobre pagamento
   else if (expir) payLine = <div className="muted" style={{ fontSize: ".82rem" }}>O pagamento não foi feito em {PRAZO_MIN} minutos e o horário foi liberado.</div>;
   else if (b.exigido > 0) {
-    if (b.pago >= b.exigido) payLine = <div className="muted" style={{ fontSize: ".82rem" }}>Pago antecipado: {brl(b.pago)}{b.pago < b.preco && ` · restante ${brl(b.preco - b.pago)} no local`}</div>;
+    if (cancel && b.pago > 0) payLine = <div className="muted" style={{ fontSize: ".82rem" }}>{b.devolver
+      ? (b.devolvido_em ? `Valor pago (${brl(b.pago)}) devolvido pelo Mercado Pago` : `Valor pago (${brl(b.pago)}) em devolução`)
+      : `Cancelado em cima da hora: o valor pago (${brl(b.pago)}) ficou com o profissional`}</div>;
+    else if (b.pago >= b.exigido) payLine = <div className="muted" style={{ fontSize: ".82rem" }}>Pago antecipado: {brl(b.pago)}{b.pago < b.preco && ` · restante ${brl(b.preco - b.pago)} no local`}</div>;
     else if (!cancel) { const falta = Math.max(0, Math.ceil((exp - Date.now()) / 60000)); payLine = <div style={{ fontSize: ".82rem", color: "var(--slot-ink)" }}>{b.exigido < b.preco ? "Sinal" : "Pagamento"} de {brl(b.exigido)} pendente · pague até <b>{hhmm(exp)}</b> (faltam {falta} min), senão o horário é liberado</div>; }
   }
 
@@ -127,7 +130,12 @@ export function Ticket({ b, ctx, f, cli, av, onAvaliou }: { b: Reserva; ctx: "cl
   let actions: React.ReactNode = null; let remMsg: string | undefined;
   if (vivo(b) && !past) {
     if (confCancel) {
-      actions = <><span className="muted" style={{ fontSize: ".85rem" }}>Cancelar esta reserva?</span>
+      const dev = devolveAoCancelar(b, f, ctx === "cliente" ? "cliente" : "fornecedor");
+      const devTxt = b.pago > 0 && f.recebe_pix
+        ? (dev ? (ctx === "cliente" ? ` Você recebe de volta ${brl(b.pago)}.` : ` O cliente recebe de volta ${brl(b.pago)}.`)
+          : ` Faltam menos de ${f.rem_horas}h: o valor pago (${brl(b.pago)}) não é devolvido.`)
+        : "";
+      actions = <><span className="muted" style={{ fontSize: ".85rem" }}>Cancelar esta reserva?{devTxt}</span>
         <button className="btn sm danger solid" disabled={env} onClick={() => acao("cancelar_reserva", "Reserva cancelada. O horário voltou a ficar livre.", waCancelar)}>Sim, cancelar</button>
         <button className="btn sm" onClick={() => setConfCancel(false)}>Não</button></>;
     } else {

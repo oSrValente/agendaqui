@@ -83,6 +83,11 @@ export async function rpc<T = Reserva>(nome: string, args: Record<string, unknow
     const id = (data as { id?: string } | null)?.id || (args.p_reserva as string | undefined);
     if (id) avisarGoogle(id);
   }
+  // reserva paga cancelada que o banco marcou para devolver: devolve pelo Mercado Pago na hora
+  const r = data as { id?: string; devolver?: boolean; pago?: number } | null;
+  if (nome === "cancelar_reserva" && r?.id && r.devolver && Number(r.pago) > 0) {
+    await fetch("/api/mp/devolver", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reserva: r.id }), keepalive: true }).catch(() => {});
+  }
   return data as T;
 }
 

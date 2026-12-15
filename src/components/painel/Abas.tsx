@@ -439,7 +439,7 @@ function TipoPagamento({ p }: { p: Fornecedor }) {
   const txtPix = `Taxa total de cerca de 2% por pagamento (Mercado Pago + ${MARCA.nome}).`;
   const txtCartao = `No Pix, cerca de 2%. No cartão de crédito, cerca de 6% por pagamento (Mercado Pago + ${MARCA.nome}).`;
   const taxas = <p className="muted" style={{ fontSize: ".85rem" }}>As taxas saem do valor que você recebe. As taxas do Mercado Pago pode mudar conforme o prazo que você escolher para receber as vendas no cartão no app do Mercado Pago.</p>;
-  const txtRepassa = "As taxas do Mercado Pago e do site são somadas ao valor que o cliente paga pelo site. Você recebe o valor cheio do serviço. O cliente vê o valor das taxas antes de pagar.";
+  const txtRepassa = "Os preços que o cliente vê no site já vêm com as taxas do Mercado Pago e do site somadas. Você continua cadastrando o seu preço, e o que você recebe pelo site fica próximo do valor cheio do serviço.";
   async function salvar() {
     if (!d) return;
     if (await salvarForn(app, p.id, { aceita_cartao: d.cartao, repassa_taxas: d.repassa }, "Tipo de pagamento salvo.")) setD(null);

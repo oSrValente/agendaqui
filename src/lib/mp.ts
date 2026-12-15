@@ -90,22 +90,9 @@ export async function comissaoDe(precoTotal: number, valorAgora: number) {
   return Math.min(Math.max(0, c), Math.max(0, valorAgora - 0.01));
 }
 
-async function configNum(chave: string, padrao: number) {
-  const { data } = await supaAdmin().from("config").select("valor").eq("chave", chave).maybeSingle();
-  const n = Number(data?.valor);
-  return Number.isFinite(n) && n >= 0 && n < 50 ? n : padrao;
-}
-
-/**
- * Quanto cobrar do cliente agora. Se o profissional repassa as taxas, soma a taxa do Mercado Pago
- * e a do site ao valor, para o profissional receber o valor cheio do serviço.
- */
-export async function cobrancaDe(f: { repassa_taxas?: boolean | null }, precoTotal: number, valor: number, tipo: "pix" | "cartao") {
-  const comissao = await comissaoDe(precoTotal, valor);
-  if (!f.repassa_taxas) return { total: valor, comissao, taxas: 0 };
-  const pct = tipo === "pix" ? await configNum("taxa_mp_pix", 0.99) : await configNum("taxa_mp_cartao", 4.98);
-  const total = Math.ceil(((valor + comissao) / (1 - pct / 100)) * 100) / 100;
-  return { total, comissao, taxas: Math.round((total - valor) * 100) / 100 };
+/** quanto cobrar do cliente agora (se o profissional repassa as taxas, o preço da reserva já vem com elas) */
+export async function cobrancaDe(_f: unknown, precoTotal: number, valor: number) {
+  return { total: valor, comissao: await comissaoDe(precoTotal, valor) };
 }
 
 export async function comissaoPct() {

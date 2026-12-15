@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   try {
     const token = await tokenDo(f.id);
     if (!token) return erro("Este profissional precisa ligar de novo a conta Mercado Pago.");
-    const { total, comissao } = await cobrancaDe(f, Number(r.preco) || valor, valor, "cartao");
+    const { total, comissao } = await cobrancaDe(f, Number(r.preco) || valor, valor);
     const volta = `${SITE}/api/mp/retorno?f=${f.id}`;
     const expira = Math.max(new Date(r.expira_em || 0).getTime(), Date.now() + 15 * 60000);
     const pref = await mp<{ init_point: string }>(token, "/checkout/preferences", { method: "POST", body: {

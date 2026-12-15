@@ -14,13 +14,16 @@ export const fornecedorPublico = cache(async (slug: string): Promise<{ f: FornPu
   try {
     const s = await supaServidor();
     const { data, error } = await s.from("fornecedores")
-      .select("id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, nota_media, nota_qtd, servicos(nome, descricao, preco, a_combinar, duracao, ordem)")
+      .select("id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, nota_media, nota_qtd, fator_cliente, servicos(nome, descricao, preco, a_combinar, duracao, ordem)")
       .eq("slug", slug).maybeSingle();
     if (error) return { f: null, erro: true };
     if (!data) return { f: null, erro: false };
     const bruto = data as unknown as Omit<FornPublico, "servicos"> & { servicos: (FornPublico["servicos"][number] & { ordem: number })[] | null };
-    const servicos = (bruto.servicos || []).sort((a, b) => a.ordem - b.ordem).map(({ ordem: _o, ...x }) => ({ ...x, preco: Number(x.preco) }));
-    return { f: { ...bruto, servicos }, erro: false };
+    // profissional que repassa as taxas: o preço mostrado já vem com elas
+    const k = Number((bruto as { fator_cliente?: number }).fator_cliente) || 1;
+    const servicos = (bruto.servicos || []).sort((a, b) => a.ordem - b.ordem).map(({ ordem: _o, ...x }) => ({ ...x, preco: k > 1 ? Math.round(Number(x.preco) * k * 100) / 100 : Number(x.preco) }));
+    const { fator_cliente: _k, ...resto } = bruto as typeof bruto & { fator_cliente?: number };
+    return { f: { ...resto, servicos }, erro: false };
   } catch { return { f: null, erro: true }; }
 });
 

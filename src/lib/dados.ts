@@ -3,13 +3,16 @@ import { supa } from "./supabase/client";
 import type { Avaliacao, AvaliacaoCliente, Fornecedor, Ocupado, Perfil, Reserva } from "./tipos";
 import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 
-const SEL_FORN = "*, servicos(*), portfolio(*)";
+const SEL_FORN = "*, fator_cliente, servicos(*), portfolio(*)";
 /** quem não entrou na conta não pode ler telefone, endereço, mapa e Pix (o banco recusa) */
-const SEL_PUBLICO = "id, dono_id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, bloqueios, bloqueios_h, agenda_online, tem_endereco, mostrar_local, mostrar_contato, pag_modo, pag_percentual, recebe_pix, aceita_cartao, repassa_taxas, rem_permite, rem_horas, port_cats, nota_media, nota_qtd, intervalo, intervalo_auto, dur_min, servicos(*), portfolio(*)";
-async function sel() { const { data } = await supa().auth.getSession(); return data.session ? SEL_FORN : SEL_PUBLICO; }
+const SEL_PUBLICO = "id, dono_id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, bloqueios, bloqueios_h, agenda_online, tem_endereco, mostrar_local, mostrar_contato, pag_modo, pag_percentual, recebe_pix, aceita_cartao, repassa_taxas, rem_permite, rem_horas, port_cats, nota_media, nota_qtd, fator_cliente, intervalo, intervalo_auto, dur_min, servicos(*), portfolio(*)";
+let euId: string | null = null;
+async function sel() { const { data } = await supa().auth.getSession(); euId = data.session?.user.id ?? null; return data.session ? SEL_FORN : SEL_PUBLICO; }
 
 function arrumar(f: Fornecedor): Fornecedor {
-  f.servicos = (f.servicos || []).map((s) => ({ ...s, preco: Number(s.preco) })).sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
+  // profissional que repassa as taxas: para o cliente, o preço já vem com elas (o dono vê o preço dele)
+  const k = f.dono_id !== euId ? Number(f.fator_cliente) || 1 : 1;
+  f.servicos = (f.servicos || []).map((s) => ({ ...s, preco: k > 1 ? Math.round(Number(s.preco) * k * 100) / 100 : Number(s.preco) })).sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
   f.portfolio = (f.portfolio || []).sort((a, b) => a.ordem - b.ordem);
   f.bloqueios = f.bloqueios || [];
   f.bloqueios_h = f.bloqueios_h || [];

@@ -19,10 +19,8 @@ export async function POST(req: NextRequest) {
   const { data: velha } = await adm.from("cobrancas").select("id, valor, copia_cola, qr").eq("reserva_id", r.id).eq("status", "pendente")
     .eq("provedor", "mp").eq("tipo", "pix").order("criado_em", { ascending: false }).limit(1).maybeSingle();
   const preco = Number(r.preco) || valor;
-  const { total, comissao, taxas } = await cobrancaDe(f, preco, valor, "pix");
-  const cartao = f.aceita_cartao === false ? null : (await cobrancaDe(f, preco, valor, "cartao")).total;
-  const extra = { servico: valor, taxas, cartao };
-  if (velha && Number(velha.valor) === total) return NextResponse.json({ id: velha.id, valor: total, copia_cola: velha.copia_cola, qr: velha.qr, ...extra });
+  const { total, comissao } = await cobrancaDe(f, preco, valor);
+  if (velha && Number(velha.valor) === total) return NextResponse.json({ id: velha.id, valor: total, copia_cola: velha.copia_cola, qr: velha.qr });
   try {
     const token = await tokenDo(f.id);
     if (!token) return erro("Este profissional precisa ligar de novo a conta Mercado Pago.");
@@ -40,7 +38,7 @@ export async function POST(req: NextRequest) {
     const { error } = await adm.from("cobrancas").upsert({ id, reserva_id: r.id, valor: total, copia_cola: td.qr_code, qr: td.qr_code_base64 || "", provedor: "mp", tipo: "pix" });
     if (error) throw error;
     if (velha) await adm.from("cobrancas").update({ status: "cancelada" }).eq("id", velha.id);
-    return NextResponse.json({ id, valor: total, copia_cola: td.qr_code, qr: td.qr_code_base64 || "", ...extra });
+    return NextResponse.json({ id, valor: total, copia_cola: td.qr_code, qr: td.qr_code_base64 || "" });
   } catch (e) {
     console.error("mp/pix", e);
     return erro(e instanceof ErroMP ? e.message : "Não foi possível gerar o Pix agora. Tente de novo.", 502);

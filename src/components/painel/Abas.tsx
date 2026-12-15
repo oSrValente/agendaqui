@@ -643,13 +643,20 @@ function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
       <FotoPerfil p={p} />
       <FotoCapa p={p} />
       <label className="field"><span>Nome do negócio</span><input value={d.nome} onChange={set("nome")} /></label>
-      <div className="field"><span>Tipos de serviço (pode marcar mais de um; o primeiro marcado é o principal)</span>
-        <div className="catpick">{[...d.cats, ...CATS.filter((c) => !d.cats.includes(c))].map((c) => { const on = d.cats.includes(c); return (
-          <label key={c} className={on ? "on" : ""}><input type="checkbox" checked={on} onChange={() => setD({ ...d, cats: on ? d.cats.filter((x) => x !== c) : [...d.cats, c] })} />{c}</label>); })}</div></div>
-      <label className="field"><span>Telefone</span><input value={d.tel} onChange={set("tel")} /></label>
+      <div className="field"><span>Categorias (a primeira é a principal)</span>
+        {d.cats.length > 0 && <div className="catpick">{d.cats.map((c) => (
+          <span key={c} className="catsel">{c}<button type="button" aria-label={`Tirar ${c}`} onClick={() => setD({ ...d, cats: d.cats.filter((x) => x !== c) })}>✕</button></span>))}</div>}
+        {CATS.some((c) => !d.cats.includes(c)) && <label className="selbtn"><span>+ Adicionar categoria</span>
+          <select aria-label="Adicionar categoria" value="" onChange={(e) => { const v = e.target.value; if (v && !d.cats.includes(v)) setD({ ...d, cats: [...d.cats, v] }); }}>
+            <option value="" disabled>Escolha a categoria</option>
+            {CATS.filter((c) => !d.cats.includes(c)).map((c) => <option key={c} value={c}>{c}</option>)}
+          </select></label>}</div>
+      <div className="field"><span>Telefone</span><input value={d.tel} onChange={set("tel")} />
+        <label className="row mostrar"><input type="checkbox" checked={d.vContato} onChange={(e) => setD({ ...d, vContato: e.target.checked })} />Mostrar o contato na minha página (telefone e WhatsApp)</label></div>
       <div className="split"><label className="field"><span>Estado</span><select value={d.uf} onChange={(e) => setD({ ...d, uf: e.target.value, cidade: "" })}>{Object.keys(UFN).map((u) => <option key={u} value={u}>{u} · {UFN[u]}</option>)}</select></label>
         <label className="field"><span>Cidade</span><select value={d.cidade} onChange={set("cidade")}><option value="">Escolha a cidade</option>{(cidades?.[d.uf] || []).map((c) => <option key={c}>{c}</option>)}</select></label></div>
-      <label className="field"><span>Endereço de atendimento</span><input value={d.end} onChange={set("end")} /></label>
+      <div className="field"><span>Endereço de atendimento</span><input value={d.end} onChange={set("end")} />
+        <label className="row mostrar"><input type="checkbox" checked={d.vLocal} onChange={(e) => setD({ ...d, vLocal: e.target.checked })} />Mostrar o local na minha página (endereço e botão Como chegar)</label></div>
       <label className="field"><span>Link da localização no Google Maps</span><input type="url" value={d.maps} onChange={set("maps")} placeholder="https://maps.app.goo.gl/..." /></label>
       <div className="card stack" style={{ background: "var(--surface-2)", border: 0, padding: 12 }}><b>Localizar no Google</b>
         <ol className="muted" style={{ fontSize: ".84rem", margin: 0, paddingLeft: 18 }}><li>Clique em <b>Localizar no Google</b> e encontre seu negócio no mapa.</li><li>Copie o endereço da página do Google Maps (a barra de endereço do navegador) e cole no campo acima.</li><li>Clique em <b>Usar este local</b>. O endereço, a cidade e o ponto no mapa são preenchidos sozinhos.</li></ol>
@@ -657,9 +664,6 @@ function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
         {msgLocal ? <p style={{ fontSize: ".84rem", color: "var(--ok)" }}>{msgLocal}</p> : p.geo_lat != null && <p className="muted" style={{ fontSize: ".84rem" }}>Ponto no mapa salvo: {p.geo_lat.toFixed(5)}, {p.geo_lng!.toFixed(5)}.</p>}
       </div>
       <label className="field"><span>Descrição</span><textarea value={d.desc} onChange={set("desc")} /></label>
-      <div className="field"><span>O que aparece na sua página</span>
-        <label className="row" style={{ gap: 6, flexWrap: "nowrap", fontSize: ".9rem" }}><input type="checkbox" checked={d.vLocal} onChange={(e) => setD({ ...d, vLocal: e.target.checked })} />Mostrar o local (endereço e botão Como chegar)</label>
-        <label className="row" style={{ gap: 6, flexWrap: "nowrap", fontSize: ".9rem" }}><input type="checkbox" checked={d.vContato} onChange={(e) => setD({ ...d, vContato: e.target.checked })} />Mostrar o contato (telefone e WhatsApp)</label></div>
       <div className="row"><button className="btn primary" onClick={salvar}>Salvar</button><button className="btn" onClick={() => { setD(null); setGeo(null); setMsgLocal(""); }}>Cancelar</button></div>
     </div>
   ) : (

@@ -594,3 +594,9 @@ a.pcover{display:block;cursor:pointer}
 @keyframes pulo-instalar-topo{0%,100%{translate:0 0}50%{translate:0 -8px}}
 /* logos de marcas ao lado do título (Mercado Pago, Google Agenda) */
 .logo-marca svg{width:22px;height:22px;flex:none}
+/* categorias escolhidas no Editar perfil (com ✕ para tirar) */
+.catsel{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--accent);border-radius:999px;padding:4px 6px 4px 12px;font-size:.88rem;background:color-mix(in srgb,var(--accent) 10%,var(--surface));text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink)}
+.catsel button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:.8rem;padding:2px 4px;border-radius:50%}
+.catsel button:hover{color:var(--bad)}
+/* caixa "mostrar na minha página" logo abaixo do campo */
+.field .mostrar{gap:6px;flex-wrap:nowrap;font-size:.85rem;text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted);margin-top:2px;align-items:center}

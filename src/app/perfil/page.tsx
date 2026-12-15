@@ -18,8 +18,8 @@ function Perfil() {
   return (
     <>
       <div className="row" style={{ marginBottom: 16, flexWrap: "nowrap" }}>
-        <Avatar id={c.id} nome={c.nome} foto={c.foto || app.fornecedor?.foto} size={64} round />
-        <div><div className="label">Meu perfil</div><h1 style={{ marginTop: 2 }}>{c.nome}</h1>{c.profissao && <div className="muted">{c.profissao}</div>}</div>
+        <Avatar id={c.id} nome={c.nome} foto={c.foto} size={64} round />
+        <div><div className="label">{app.fornecedor ? "Meu perfil de cliente" : "Meu perfil"}</div><h1 style={{ marginTop: 2 }}>{c.nome}</h1>{c.profissao && <div className="muted">{c.profissao}</div>}</div>
       </div>
       <div className="split" style={{ alignItems: "start" }}>
         <CartaoDados />
@@ -80,7 +80,7 @@ function CartaoDados() {
 
   if (ed) return (
     <div className="card stack">{recorte}<h3>Editar meu perfil</h3>
-      <div className="row"><Avatar id={c.id} nome={c.nome} foto={c.foto || app.fornecedor?.foto} size={72} round />
+      <div className="row"><Avatar id={c.id} nome={c.nome} foto={c.foto} size={72} round />
         <div className="stack" style={{ gap: 6 }}>
           <label className="btn sm">{c.foto ? "Trocar foto" : "Adicionar foto"}<input type="file" accept="image/*" hidden onChange={(e) => { trocarFoto(e.target.files); e.target.value = ""; }} /></label>
           {c.foto && <button className="btn sm danger" onClick={tirarFoto}>Remover foto</button>}

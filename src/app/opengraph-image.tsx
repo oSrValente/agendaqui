@@ -17,7 +17,6 @@ export default function Imagem() {
           ? <img src={svgSrc(logotipo("claro", 190))} width={919} height={190} alt="" />
           : <div style={{ display: "flex", fontSize: 110, fontWeight: 800, color: COR.noite, letterSpacing: -2 }}><span>{MARCA.parte1}</span><span style={{ color: COR.azul }}>{MARCA.parte2}</span></div>}
         <div style={{ fontSize: 44, color: COR.cinza }}>{MARCA.descricao}</div>
-        <div style={{ display: "flex", background: COR.sol, color: COR.noite, fontSize: 36, fontWeight: 800, padding: "12px 34px", borderRadius: 999 }}>Marcou, tá marcado.</div>
       </div>
     ),
     size,

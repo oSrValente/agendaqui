@@ -31,6 +31,8 @@ function Entrar() {
   const [env, setEnv] = useState(false);
   const [enviado, setEnviado] = useState<string | null>(null);
   const entrou = useRef(false);
+  /** acabou de criar conta de profissional: vai direto ligar o Mercado Pago */
+  const novoProf = useRef(false);
   const cidades = useCidades();
 
   // depois do login com Google: preenche o nome que veio da conta
@@ -48,6 +50,13 @@ function Entrar() {
     if (app.carregando || !app.uid) return;
     if (!app.perfil) { if (!completar) router.replace(comVolta("/entrar?completar=1")); return; }
     if (completar || entrou.current || sp.get("pronto")) {
+      const forn = app.fornecedor;
+      if (forn && !forn.recebe_pix && (novoProf.current || sp.get("mp") === "1")) {
+        novoProf.current = false; entrou.current = false;
+        app.toast("Conta criada. Agora ligue sua conta Mercado Pago para receber dos clientes.");
+        window.location.href = "/api/mp/conectar?volta=" + encodeURIComponent(`/f/${forn.slug}?aba=perfil`);
+        return;
+      }
       router.replace(volta && volta.startsWith("/") ? volta : app.fornecedor ? "/painel" : "/agenda");
       if (entrou.current) app.toast("Bem-vindo(a), " + app.perfil.nome.split(" ")[0] + ".");
       entrou.current = false;
@@ -88,12 +97,13 @@ function Entrar() {
       if (cf.length) { setErros(cf); return; }
       const meta = { tipo: f.tipo, nome: f.nome.trim(), profissao: f.prof.trim(), telefone: f.tel.trim(), cpf: digits(f.cpf), nascimento: f.nasc, uf: f.uf, cidade: f.cidade,
         negocio: f.tipo === "prof" ? f.neg.trim() : "", categoria: f.cat, endereco: f.end.trim(), maps_link: f.maps.trim() };
+      if (f.tipo === "prof") novoProf.current = true;
       if (completar) {
         await rpc("completar_cadastro", { m: meta });
         await app.recarregar();
         return;
       }
-      const { data, error } = await supa().auth.signUp({ email, password: f.senha, options: { data: meta, emailRedirectTo: location.origin + "/auth/callback?next=" + encodeURIComponent(comVolta("/entrar?pronto=1")) } });
+      const { data, error } = await supa().auth.signUp({ email, password: f.senha, options: { data: meta, emailRedirectTo: location.origin + "/auth/callback?next=" + encodeURIComponent(comVolta("/entrar?pronto=1" + (f.tipo === "prof" ? "&mp=1" : ""))) } });
       if (error) throw error;
       if (data.session) {
         entrou.current = true; await app.recarregar();

@@ -582,3 +582,13 @@ a.pcover{display:block;cursor:pointer}
 .passos-instalar{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:12px}
 .passos-instalar li{display:flex;gap:12px;align-items:flex-start}
 .passos-instalar .num{flex:0 0 28px;height:28px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.9rem}
+/* seta que aponta o botão do Safari no iPhone */
+.seta-instalar{position:fixed;z-index:60;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--accent);pointer-events:none;bottom:calc(8px + env(safe-area-inset-bottom));animation:pulo-instalar 1s ease-in-out infinite}
+.seta-instalar.centro{left:50%;transform:translateX(-50%)}
+.seta-instalar.direita{right:10px}
+.seta-instalar.topo{top:8px;bottom:auto;right:90px;flex-direction:column-reverse}
+.seta-instalar.topo svg{transform:rotate(180deg)}
+.seta-instalar .balao{background:var(--accent);color:var(--accent-ink);padding:8px 14px;border-radius:999px;font-weight:600;white-space:nowrap;box-shadow:0 6px 18px rgba(20,32,46,.25)}
+@keyframes pulo-instalar{0%,100%{translate:0 0}50%{translate:0 8px}}
+.seta-instalar.topo{animation-name:pulo-instalar-topo}
+@keyframes pulo-instalar-topo{0%,100%{translate:0 0}50%{translate:0 -8px}}

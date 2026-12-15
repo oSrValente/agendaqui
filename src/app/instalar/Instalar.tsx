@@ -7,7 +7,16 @@ import type { PedidoInstalar } from "@/components/Instalacao";
 type Tipo = "carregando" | "instalado" | "iphone" | "iphone-app" | "android" | "android-app" | "computador";
 
 /** navegadores de dentro de outros apps (Instagram, Facebook, TikTok...) não instalam atalhos */
-const DENTRO_DE_APP = /Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|TikTok|Line\/|Snapchat|Pinterest|LinkedInApp|Twitter/i;
+const DENTRO_DE_APP = /Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|TikTok|Line\/|Snapchat|Pinterest|LinkedInApp|Twitter|GSA\//i;
+/** no iPhone, outros navegadores (Chrome, Firefox, Edge) também vão para o Safari */
+const OUTRO_NAV_IOS = /CriOS|FxiOS|EdgiOS|OPiOS/i;
+
+/** Safari 26+ (iOS 26) esconde o Compartilhar dentro do botão ··· no canto de baixo */
+function safariVersao() {
+  const m = navigator.userAgent.match(/Version\/(\d+)/);
+  return m ? Number(m[1]) : 0;
+}
+const eIpad = () => /iPad/i.test(navigator.userAgent) || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 function descobrir(): Tipo {
   const ua = navigator.userAgent;
@@ -16,7 +25,7 @@ function descobrir(): Tipo {
   const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
   const android = /Android/i.test(ua);
   const app = DENTRO_DE_APP.test(ua) || (android && /; wv\)/.test(ua));
-  if (ios) return app ? "iphone-app" : "iphone";
+  if (ios) return app || OUTRO_NAV_IOS.test(ua) ? "iphone-app" : "iphone";
   if (android) return app ? "android-app" : "android";
   return "computador";
 }
@@ -39,9 +48,17 @@ export function Instalar() {
   const [copiado, setCopiado] = useState(false);
   const n = MARCA.nome;
   const endereco = `${MARCA.site}/instalar`;
+  const safariLink = `x-safari-${endereco}`;
+  const chromeLink = `intent://${endereco.replace(/^https?:\/\//, "")}#Intent;scheme=https;package=com.android.chrome;end`;
 
   useEffect(() => {
-    setTipo(descobrir());
+    const t = descobrir();
+    setTipo(t);
+    // dentro do Instagram/Facebook etc.: tenta pular direto para o Safari (iPhone) ou o Chrome (Android)
+    if ((t === "iphone-app" || t === "android-app") && !sessionStorage.getItem("instalar-pulou")) {
+      sessionStorage.setItem("instalar-pulou", "1");
+      window.location.href = t === "iphone-app" ? safariLink : chromeLink;
+    }
     const ler = () => setPedido(window.__pedidoInstalar || null);
     ler();
     const pronto = () => setFeito(true);
@@ -67,18 +84,30 @@ export function Instalar() {
   if (feito || tipo === "instalado") {
     corpo = <p>Pronto! O {n} já está na tela inicial do seu celular. É só tocar no ícone para abrir.</p>;
   } else if (tipo === "iphone") {
+    const novo = safariVersao() >= 26;
+    const ipad = eIpad();
     corpo = <>
-      <p>No iPhone o próprio Safari faz o atalho. São 3 toques:</p>
-      <Passos itens={[
-        <>Toque no botão <b>Compartilhar</b> <Compartilhar /> (no iOS mais novo ele fica dentro do botão <b>···</b>).</>,
+      <p>Falta só confirmar. O iPhone pede que você mesmo toque:</p>
+      <Passos itens={novo && !ipad ? [
+        <>Toque no botão <b>···</b>, no canto de baixo, onde a seta está apontando.</>,
+        <>Toque em <b>Compartilhar</b> <Compartilhar /> e depois em <b>Adicionar à Tela de Início</b> (se não aparecer, toque em <b>Mais</b>).</>,
+        <>Toque em <b>Adicionar</b>, no canto de cima.</>,
+      ] : [
+        <>Toque no botão <b>Compartilhar</b> <Compartilhar />, {ipad ? "no canto de cima" : "na barra de baixo"}, onde a seta está apontando.</>,
         <>Role a lista e toque em <b>Adicionar à Tela de Início</b>.</>,
         <>Toque em <b>Adicionar</b>, no canto de cima.</>,
       ]} />
+      <div className={"seta-instalar " + (ipad ? "topo" : novo ? "direita" : "centro")} aria-hidden="true">
+        <span className="balao">{novo && !ipad ? <>Toque em <b>···</b></> : <>Toque em <Compartilhar /></>}</span>
+        <svg width="34" height="34" viewBox="0 0 24 24"><path d="M12 3v17M5 13l7 7 7-7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </div>
       <p className="muted" style={{ fontSize: ".85rem" }}>Se não aparecer a opção, abra esta página no Safari: {endereco}</p>
     </>;
   } else if (tipo === "iphone-app") {
     corpo = <>
-      <p>Você abriu o link dentro de outro aplicativo, que não deixa criar o atalho. Abra no Safari:</p>
+      <p>No iPhone o atalho é criado pelo Safari. Abra esta página nele:</p>
+      <a className="btn primary grande" href={safariLink}>Abrir no Safari</a>
+      <p className="muted" style={{ fontSize: ".85rem" }}>Se o botão não funcionar:</p>
       <Passos itens={[
         <>Toque nos <b>···</b> (ou no ícone de bússola) e escolha <b>Abrir no navegador</b> ou <b>Abrir no Safari</b>.</>,
         <>No Safari, siga as instruções que vão aparecer nesta página.</>,
@@ -86,11 +115,10 @@ export function Instalar() {
       <button className="btn" onClick={copiar}>{copiado ? "Link copiado" : "Copiar o link"}</button>
     </>;
   } else if (tipo === "android-app") {
-    const intent = `intent://${endereco.replace(/^https?:\/\//, "")}#Intent;scheme=https;package=com.android.chrome;end`;
     corpo = <>
       <p>Você abriu o link dentro de outro aplicativo, que não deixa criar o atalho. Abra no Chrome para continuar:</p>
       <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-        <a className="btn primary" href={intent}>Abrir no Chrome</a>
+        <a className="btn primary" href={chromeLink}>Abrir no Chrome</a>
         <button className="btn" onClick={copiar}>{copiado ? "Link copiado" : "Copiar o link"}</button>
       </div>
     </>;

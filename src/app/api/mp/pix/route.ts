@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { supaAdmin } from "@/lib/asaas";
-import { comissaoPct, ErroMP, mp, SITE, tokenDo } from "@/lib/mp";
+import { comissaoDe, ErroMP, mp, SITE, tokenDo } from "@/lib/mp";
 import { dataMP, erro, reservaParaPagar } from "@/lib/mpRotas";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
     const token = await tokenDo(f.id);
     if (!token) return erro("Este profissional precisa ligar de novo a conta Mercado Pago.");
     if (!x.cpf || !x.email) return erro("Complete seu cadastro (CPF e e-mail) para pagar pelo Pix.");
-    const comissao = Math.round(valor * (await comissaoPct())) / 100;
+    const comissao = await comissaoDe(Number(r.preco) || valor, valor);
     const expira = Math.max(new Date(r.expira_em || 0).getTime(), Date.now() + 31 * 60000);
     const p = await mp<Pix>(token, "/v1/payments", { method: "POST", idem: `pix-${r.id}-${valor}`, body: {
       transaction_amount: valor, payment_method_id: "pix", description: x.descricao, external_reference: r.id,

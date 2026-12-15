@@ -1,6 +1,6 @@
 "use client";
 import { supa } from "@/lib/supabase/client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/components/App";
@@ -19,6 +19,26 @@ import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 import { CartaoAvaliacoes, Estrelas } from "@/components/Estrelas";
 import { CompartilharLink } from "@/components/CompartilharLink";
 import { linkAgenda } from "@/lib/link";
+
+/** barra de abas que corre para o lado no celular: mostra uma seta e um esmaecido onde há mais opções */
+function AbasRolaveis({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [lados, setLados] = useState({ esq: false, dir: false });
+  const medir = () => { const el = ref.current; if (!el) return; setLados({ esq: el.scrollLeft > 4, dir: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 }); };
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    // a aba aberta aparece na tela
+    const on = el.querySelector<HTMLElement>("button.on");
+    if (on) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+    medir(); window.addEventListener("resize", medir); return () => window.removeEventListener("resize", medir);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const rolar = (d: number) => ref.current?.scrollBy({ left: d * ref.current.clientWidth * 0.6, behavior: "smooth" });
+  return <div className={"tabswrap" + (lados.esq ? " esq" : "") + (lados.dir ? " dir" : "")}>
+    <div className="tabs" ref={ref} onScroll={medir}>{children}</div>
+    {lados.esq && <button type="button" className="tabseta esq" aria-label="Ver abas anteriores" onClick={() => rolar(-1)}>‹</button>}
+    {lados.dir && <button type="button" className="tabseta dir" aria-label="Ver mais abas" onClick={() => rolar(1)}>›</button>}
+  </div>;
+}
 
 /** no computador (tela larga), o bloco já vem aberto; no celular continua fechado */
 function abrirNoPc(el: HTMLDetailsElement | null) {
@@ -111,8 +131,8 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
   const online = aceitaOnline(p);
   const abaGestao = mine && ABAS_GESTAO.some(([k]) => k === aba) ? aba : "";
   const abas = mine && (
-    <div className="tabs">{[["", "Minha página"] as [string, string], ...ABAS_GESTAO].map(([k, t]) =>
-      <button key={k || "pagina"} className={abaGestao === k ? "on" : ""} onClick={() => irAba(k)}>{t}</button>)}</div>
+    <AbasRolaveis>{[["", "Minha página"] as [string, string], ...ABAS_GESTAO].map(([k, t]) =>
+      <button key={k || "pagina"} className={abaGestao === k ? "on" : ""} onClick={() => irAba(k)}>{t}</button>)}</AbasRolaveis>
   );
 
   if (abaGestao) return (

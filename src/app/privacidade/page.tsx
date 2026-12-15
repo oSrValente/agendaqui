@@ -8,7 +8,7 @@ export default function Privacidade() {
   return (
     <article className="card legal">
       <h1>Política de privacidade</h1>
-      <p className="muted">Atualizada em 2 de dezembro de 2026.</p>
+      <p className="muted">Atualizada em 15 de dezembro de 2026.</p>
       <p>Esta página explica quais dados o {n} ({MARCA.site}) guarda, para que usa e quais são os seus direitos, de acordo com a Lei Geral de Proteção de Dados (Lei 13.709/2018).</p>
 
       <h2>Quais dados guardamos</h2>
@@ -37,6 +37,7 @@ export default function Privacidade() {
 
       <h2>Onde os dados ficam</h2>
       <p>Os dados ficam guardados no Supabase, em servidores em São Paulo, e o site é servido pela Vercel. Os dois só processam os dados para fazer o {n} funcionar. As conexões são protegidas (HTTPS).</p>
+      <p>Quando o cliente paga pelo site, nome, e-mail, CPF e o valor do agendamento são enviados ao Mercado Pago, que processa o pagamento. Os dados do cartão são digitados direto no Mercado Pago e não passam pelo {n}.</p>
 
       <h2>Seus direitos</h2>
       <p>Você pode ver e corrigir seus dados na página Perfil. Também pode pedir uma cópia dos seus dados ou a exclusão da sua conta escrevendo para <a href={`mailto:${MARCA.contato}`}>{MARCA.contato}</a>. Respondemos em até 15 dias. Alguns registros de agendamentos podem ser mantidos pelo tempo exigido por lei.</p>

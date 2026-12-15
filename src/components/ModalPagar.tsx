@@ -11,7 +11,7 @@ type Cobranca = { id: string; valor: number; copia_cola: string; qr: string; tes
 
 /**
  * Pagamento do agendamento.
- * - Profissional com conta de recebimento: Pix de verdade pelo Asaas, confirmado sozinho quando o dinheiro cai.
+ * - Profissional com Mercado Pago ligado: Pix de verdade (ou cartão na página do Mercado Pago), confirmado sozinho.
  * - Senão (enquanto o Pix simulado estiver ligado): botão "Já paguei".
  */
 export function ModalPagar({ r, f, fechar, restam = 0 }: { r: Reserva; f: Fornecedor; fechar: () => void; restam?: number }) {
@@ -26,7 +26,7 @@ export function ModalPagar({ r, f, fechar, restam = 0 }: { r: Reserva; f: Fornec
   const gerar = useCallback(async () => {
     setErro("");
     try {
-      const res = await fetch("/api/pix/cobrar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reserva: r.id }) });
+      const res = await fetch("/api/mp/pix", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reserva: r.id }) });
       const j = await res.json().catch(() => ({}));
       if (j.simulado) { setSimulado(true); return; }
       if (!res.ok || !j.copia_cola) { setErro(j.erro || "Não foi possível gerar o Pix agora. Tente de novo."); return; }
@@ -72,6 +72,15 @@ export function ModalPagar({ r, f, fechar, restam = 0 }: { r: Reserva; f: Fornec
     catch (e) { fechar(); await app.recarregar(); app.toast(msgErro(e)); }
     finally { setEnv(false); }
   }
+  async function cartao() {
+    setEnv(true);
+    try {
+      const res = await fetch("/api/mp/cartao", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reserva: r.id }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.url) { app.toast(j.erro || "Não foi possível abrir o pagamento com cartão."); setEnv(false); return; }
+      window.location.href = j.url;
+    } catch { app.toast("Sem conexão. Tente de novo."); setEnv(false); }
+  }
   async function jaPaguei() { setEnv(true); await conferir(true); setEnv(false); }
 
   const codigo = simulado ? "Pagamento simulado nesta versão" : cob?.copia_cola || "";
@@ -108,7 +117,6 @@ export function ModalPagar({ r, f, fechar, restam = 0 }: { r: Reserva; f: Fornec
             <button className="btn primary" onClick={gerar}>Tentar de novo</button>
           </div>
         </> : !cob ? <p className="muted">Gerando o Pix…</p> : <>
-          {cob.teste && <div className="errbox">Modo de teste do Asaas: este Pix não cobra dinheiro de verdade.</div>}
           {cob.qr && <div style={{ textAlign: "center" }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`data:image/png;base64,${cob.qr}`} alt="QR Code do Pix" width={200} height={200} style={{ background: "#fff", borderRadius: 8, padding: 6 }} /></div>}
@@ -120,6 +128,9 @@ export function ModalPagar({ r, f, fechar, restam = 0 }: { r: Reserva; f: Fornec
             <button className="btn primary" onClick={jaPaguei} disabled={env}>{env ? "Conferindo…" : "Já paguei"}</button>
           </div>
         </>}
+        {!simulado && <div className="row" style={{ justifyContent: "space-between", borderTop: "1px solid var(--line, #ddd)", paddingTop: 10 }}>
+          <span className="muted" style={{ fontSize: ".85rem" }}>Prefere cartão de crédito? Você paga na página segura do Mercado Pago.</span>
+          <button className="btn" onClick={cartao} disabled={env}>Pagar com cartão</button></div>}
       </div>
     </div>
   );

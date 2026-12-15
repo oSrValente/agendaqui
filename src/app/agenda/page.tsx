@@ -26,6 +26,17 @@ function AgendaCliente() {
   /** profissionais em que a pessoa marcou "Sou cliente" */
   const [vinc, setVinc] = useState<{ fornecedor_id: string; ativo: boolean }[]>([]);
   const [w, setW] = useState<EstadoSemana>({ anchor: today(), exp: false, sel: null });
+  // volta do pagamento com cartão no Mercado Pago
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("pagamento");
+    if (!q) return;
+    if (q === "paga") app.aviso("Agendamento confirmado", "Pagamento aprovado. Seu horário está garantido.");
+    else if (q === "devolvida") app.aviso("Horário não está mais livre", "Seu pagamento chegou depois do prazo e o horário já foi ocupado. O valor foi devolvido.");
+    else if (q === "pendente") app.toast("Pagamento em análise. Assim que for aprovado, o agendamento é confirmado sozinho.");
+    else app.toast("O pagamento não foi concluído. Você pode tentar de novo pela agenda.");
+    const u = new URL(window.location.href); u.searchParams.delete("pagamento"); window.history.replaceState(null, "", u.toString());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // clicar em "Agenda" de novo volta ao início: tira o dia selecionado e volta para esta semana
   useEffect(() => {
     const voltar = () => { setW((x) => ({ ...x, anchor: today(), sel: null })); window.scrollTo({ top: 0, behavior: "smooth" }); };

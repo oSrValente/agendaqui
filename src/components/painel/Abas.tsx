@@ -481,8 +481,8 @@ function ContaRecebimento({ p, aba = "pagamento" }: { p: Fornecedor; aba?: strin
     <p className="muted" style={{ fontSize: ".85rem" }}>Em breve você poderá receber por Pix e cartão pelo Mercado Pago, com confirmação automática. Por enquanto, seus clientes pagam no local.</p></div>;
   const volta = encodeURIComponent(window.location.pathname + "?aba=" + aba);
   if (st.conectado && p.recebe_pix) return <div className="card stack" style={{ maxWidth: 680 }}>{tituloMP}
-    <p style={{ margin: 0 }}><b>✓ Sua conta está conectada ao Mercado Pago.</b><br />O pagamento dos seus clientes cai direto nela e o agendamento é confirmado automaticamente.</p>
-    <p className="muted" style={{ fontSize: ".85rem", margin: 0 }}>Taxas do Mercado Pago saem de cada pagamento.<br />Você escolhe o prazo para receber os pagamentos dos cartões no app do Mercado Pago.</p>
+    <p style={{ margin: 0 }}><b>✓ Sua conta está conectada ao Mercado Pago.</b><br />O pagamento dos seus clientes cai direto na sua conta do Mercado Pago.</p>
+    <p className="muted" style={{ fontSize: ".85rem", margin: 0 }}>Você pode mudar as taxas do Mercado Pago pelo app Mercado Pago, ou clicando <a href="https://www.mercadopago.com.br/costs-section" target="_blank" rel="noopener noreferrer" style={{ fontWeight: 700, textDecoration: "underline" }}>AQUI</a>.</p>
     {conf
       ? <div className="row"><span className="muted" style={{ fontSize: ".85rem" }}>Desligar? Seus clientes voltam a pagar no local.</span>
           <button className="btn sm danger solid" disabled={env} onClick={desligar}>Sim, desligar</button><button className="btn sm" onClick={() => setConf(false)}>Cancelar</button></div>

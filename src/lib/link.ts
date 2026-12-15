@@ -1,7 +1,7 @@
 import { MARCA } from "@/config/marca";
 
 /** nomes que já são páginas do site: um profissional com esse endereço usa o link /f/... */
-const RESERVADOS = new Set(["f", "agenda", "painel", "perfil", "entrar", "privacidade", "termos", "api", "auth", "nova-senha", "opengraph-image", "icon.svg", "favicon.ico", "cidades.json", "robots.txt", "sitemap.xml"]);
+const RESERVADOS = new Set(["f", "agenda", "painel", "perfil", "entrar", "privacidade", "termos", "api", "auth", "nova-senha", "opengraph-image", "icon.svg", "favicon.ico", "cidades.json", "robots.txt", "sitemap.xml", "instalar", "manifest.webmanifest", "sw.js", "apple-icon.png"]);
 
 /** caminho curto da página do profissional (ex.: /barbearia-dom-bigode) */
 export const caminhoAgenda = (slug: string) => (RESERVADOS.has(slug) ? `/f/${slug}` : `/${slug}`);

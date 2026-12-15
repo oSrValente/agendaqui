@@ -12,7 +12,11 @@ export async function devolverReserva(reserva: string): Promise<"devolvida" | "n
   const { data: r } = await adm.from("reservas").select("id, fornecedor_id, status, devolver, devolvido_em").eq("id", reserva).maybeSingle();
   if (!r || r.status !== "cancelada" || !r.devolver || r.devolvido_em) return "nada";
   const { data: cobs } = await adm.from("cobrancas").select("id").eq("reserva_id", r.id).eq("provedor", "mp").eq("status", "paga");
-  if (!cobs?.length) return "nada";
+  if (!cobs?.length) {
+    // nada foi pago pelo site (ex.: o profissional marcou como pago à mão): não há o que devolver
+    await adm.from("reservas").update({ devolver: false }).eq("id", r.id);
+    return "nada";
+  }
   const token = await tokenDo(r.fornecedor_id);
   if (!token) return "falhou";
   let falhou = false;

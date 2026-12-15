@@ -84,6 +84,12 @@ export async function tokenDo(fornecedor: string): Promise<string | null> {
   }
 }
 
+/** taxa do AgendAqui: comissao_pct % do valor total do agendamento, descontada do que o cliente paga agora */
+export async function comissaoDe(precoTotal: number, valorAgora: number) {
+  const c = Math.round(Number(precoTotal) * (await comissaoPct())) / 100;
+  return Math.min(Math.max(0, c), Math.max(0, valorAgora - 0.01));
+}
+
 export async function comissaoPct() {
   const { data } = await supaAdmin().from("config").select("valor").eq("chave", "comissao_pct").maybeSingle();
   return Math.min(100, Math.max(0, Number(data?.valor) || 0));

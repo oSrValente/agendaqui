@@ -10,7 +10,7 @@ export async function reservaParaPagar(reserva: unknown) {
   const s = await supaServidor();
   const { data: { user } } = await s.auth.getUser();
   if (!user) return { falha: erro("Entre na sua conta para pagar.", 401) };
-  const { data: r } = await s.from("reservas").select("id, cliente_id, fornecedor_id, servico, data, hora, status, exigido, pago, expira_em").eq("id", reserva).maybeSingle();
+  const { data: r } = await s.from("reservas").select("id, cliente_id, fornecedor_id, servico, data, hora, status, preco, exigido, pago, expira_em").eq("id", reserva).maybeSingle();
   if (!r || r.cliente_id !== user.id) return { falha: erro("Agendamento não encontrado.", 404) };
   if (r.status !== "pendente") return { falha: erro("O prazo de pagamento acabou e o horário foi liberado. Agende de novo.") };
   const valor = Math.round((Number(r.exigido) - Number(r.pago)) * 100) / 100;

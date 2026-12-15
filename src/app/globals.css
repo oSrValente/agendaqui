@@ -560,3 +560,16 @@ a.pcover{display:block;cursor:pointer}
 /* barras que abrem e fecham (Histórico / Cancelados) */
 .hbar .hbody{padding:0 12px 12px;display:flex;flex-direction:column;gap:12px}
 .hbar summary .qt{font-family:var(--f-body, inherit);font-weight:500;font-size:.85rem;color:var(--muted);margin-left:6px}
+/* botão do WhatsApp nas janelas de aviso: fundo sol do manual, texto noite */
+.btn.primary.wa{background:var(--sol);border-color:var(--sol);color:var(--sol-ink)}
+.btn.primary.wa:hover{filter:brightness(.96);border-color:var(--sol)}
+.btn.primary.wa svg{color:var(--sol-ink)}
+/* abas que correm para o lado: esmaecido e seta onde há mais opções */
+.tabswrap{position:relative;margin-bottom:16px}
+.tabswrap .tabs{margin-bottom:0;scrollbar-width:none;scroll-behavior:smooth}
+.tabswrap .tabs::-webkit-scrollbar{display:none}
+.tabswrap.dir .tabs{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 56px),transparent)}
+.tabswrap.esq .tabs{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 56px),transparent)}
+.tabswrap.esq.dir .tabs{-webkit-mask-image:linear-gradient(to right,transparent,#000 56px,#000 calc(100% - 56px),transparent);mask-image:linear-gradient(to right,transparent,#000 56px,#000 calc(100% - 56px),transparent)}
+.tabseta{position:absolute;top:50%;transform:translateY(-50%);width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:1.2rem;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 6px rgba(20,32,46,.15);padding:0 0 2px}
+.tabseta.dir{right:0}.tabseta.esq{left:0}

@@ -355,7 +355,7 @@ function RemarcacaoCard({ p }: { p: Fornecedor }) {
         <div className="row"><button className="btn primary" onClick={async () => { if (await salvarForn(app, p.id, { rem_permite: rem.permite, rem_horas: rem.horas }, "Regra de remarcação salva.")) setRem(null); }}>Salvar</button><button className="btn" onClick={() => setRem(null)}>Cancelar</button></div>
       </div>
     ) : (
-      <div className="card stack"><div className="secthead"><h3>Remarcação pelo cliente</h3><button className="btn sm" onClick={() => setRem({ permite: p.rem_permite, horas: p.rem_horas })}>Editar</button></div><Lock />
+      <div className="card stack"><div className="secthead"><h3>Remarcação pelo cliente</h3><button className="btn sm" onClick={() => setRem({ permite: p.rem_permite, horas: p.rem_horas })}>Editar</button></div>
         <dl className="view"><dt>Remarcar pelo app</dt><dd>{p.rem_permite ? "Permitido" : "Não permitido"}</dd>{p.rem_permite && <><dt>Prazo limite</dt><dd>Até {p.rem_horas} {p.rem_horas === 1 ? "hora" : "horas"} antes do horário</dd></>}</dl>
         <p className="muted" style={{ fontSize: ".82rem" }}>Você, como profissional, pode remarcar qualquer reserva a qualquer momento.</p>
       </div>

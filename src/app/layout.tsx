@@ -31,7 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main className="wrap">{children}</main>
           <footer><div className="wrap">
             <RodapeFrase />
-            <span className="row" style={{ gap: 14 }}><a href="/instalar">Instalar no celular</a><a href="/privacidade">Privacidade</a><a href="/termos">Termos de uso</a></span>
+            <span className="row" style={{ gap: 14 }}><a href="/privacidade">Privacidade</a><a href="/termos">Termos de uso</a></span>
           </div></footer>
         </AppProvider>
       </body>

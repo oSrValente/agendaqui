@@ -161,7 +161,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
               {logado
                 ? <>{verLocal && p.endereco && <span><b>Local:</b> {p.endereco} · {p.cidade}/{p.uf}</span>}
                   {verContato && <span className="row" style={{ gap: 8 }}><span><b>Telefone:</b> {p.telefone}</span><WaBtn tel={p.telefone} msg={`Olá! Vi seu perfil no ${MARCA.nome} e gostaria de mais informações.`} /></span>}
-                  {mine && (!p.mostrar_local || !p.mostrar_contato) && <span className="muted" style={{ fontSize: ".82rem" }}>Escondido para os clientes: {[!p.mostrar_local && "local", !p.mostrar_contato && "contato"].filter(Boolean).join(" e ")}. Mude em Perfil e Google.</span>}</>
+                  {mine && (!p.mostrar_local || !p.mostrar_contato) && <span className="muted" style={{ fontSize: ".82rem" }}>Escondido para os clientes: {[!p.mostrar_local && "local", !p.mostrar_contato && "contato"].filter(Boolean).join(" e ")}. Mude em Perfil.</span>}</>
                 : <>{verLocal && p.tem_endereco && <span><b>Local:</b> {p.cidade}/{p.uf}</span>}
                   {verContato && <span className="row" style={{ gap: 8 }}><span><b>Telefone:</b> <span className="tapado">(••) • ••••-••••</span></span>
                     <button className="btn sm wa" onClick={pedirConta}><Ico svg={WALOGO} />WhatsApp</button></span>}

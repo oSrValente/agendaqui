@@ -14,8 +14,13 @@ type Cobranca = { id: string; valor: number; copia_cola: string; qr: string; tes
  * - Profissional com Mercado Pago ligado: Pix de verdade (ou cartão na página do Mercado Pago), confirmado sozinho.
  * - Senão (enquanto o Pix simulado estiver ligado): botão "Já paguei".
  */
-export function ModalPagar({ r, f, fechar, restam = 0 }: { r: Reserva; f: Fornecedor; fechar: () => void; restam?: number }) {
+export function ModalPagar({ r: r0, f, fechar, restam = 0 }: { r: Reserva; f: Fornecedor; fechar: () => void; restam?: number }) {
   const app = useApp();
+  /** o cliente pode trocar entre pagar o sinal e o valor todo (muda o valor a pagar do agendamento) */
+  const [r, setR] = useState<Reserva>(r0);
+  const sinal = f.pag_modo === "integral" ? null : Math.round(Number(r0.preco) * (f.pag_modo === "parcial" ? f.pag_percentual : 50)) / 100;
+  const podeEscolher = sinal != null && sinal < Number(r0.preco) && !Number(r0.pago);
+  const [trocando, setTrocando] = useState(false);
   const exp = r.expira_em ? new Date(r.expira_em).getTime() : Date.now();
   const [cob, setCob] = useState<Cobranca | null>(null);
   const [simulado, setSimulado] = useState(!f.recebe_pix);
@@ -81,6 +86,15 @@ export function ModalPagar({ r, f, fechar, restam = 0 }: { r: Reserva; f: Fornec
       window.location.href = j.url;
     } catch { app.toast("Sem conexão. Tente de novo."); setEnv(false); }
   }
+  async function escolher(integral: boolean) {
+    if (trocando || (integral ? r.exigido >= r.preco : r.exigido < r.preco)) return;
+    setTrocando(true); setErro("");
+    try {
+      const n = await rpc<Reserva>("escolher_pagamento", { p_reserva: r.id, p_integral: integral });
+      setR({ ...r, exigido: Number(n.exigido) }); setCob(null);
+      if (f.recebe_pix) await gerar();
+    } catch (e) { app.toast(msgErro(e)); } finally { setTrocando(false); }
+  }
   async function jaPaguei() { setEnv(true); await conferir(true); setEnv(false); }
 
   const codigo = simulado ? "Pagamento simulado nesta versão" : cob?.copia_cola || "";
@@ -98,6 +112,11 @@ export function ModalPagar({ r, f, fechar, restam = 0 }: { r: Reserva; f: Fornec
           <button className="btn sm" onClick={depois} aria-label="Fechar">✕</button>
         </div>
         <p>{r.servico} · {fmtDate(r.data)}, {r.hora}</p>
+        {podeEscolher && <div className="field"><span>Quanto quer pagar agora?</span>
+          <div className="seg">
+            <label className={r.exigido < r.preco ? "on" : ""}><input type="radio" name="pg-quanto" disabled={trocando} checked={r.exigido < r.preco} onChange={() => escolher(false)} />Sinal · {brl(sinal!)}</label>
+            <label className={r.exigido >= r.preco ? "on" : ""}><input type="radio" name="pg-quanto" disabled={trocando} checked={r.exigido >= r.preco} onChange={() => escolher(true)} />Valor total · {brl(r.preco)}</label>
+          </div></div>}
         <div className="card" style={{ background: "var(--surface-2)", border: 0, padding: 12 }}>
           <div className="row" style={{ justifyContent: "space-between" }}><span>{r.exigido < r.preco ? "Sinal a pagar agora" : "Valor a pagar agora"}</span><b className="price" style={{ fontSize: "1.2rem" }}>{brl(valor)}</b></div>
           {r.exigido < r.preco && <div className="muted" style={{ fontSize: ".85rem" }}>Restante de {brl(r.preco - r.exigido)} no local.</div>}

@@ -600,3 +600,6 @@ a.pcover{display:block;cursor:pointer}
 .catsel button:hover{color:var(--bad)}
 /* caixa "mostrar na minha página" logo abaixo do campo */
 .field .mostrar{gap:6px;flex-wrap:nowrap;font-size:.85rem;text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted);margin-top:2px;align-items:center}
+/* espaço entre as categorias escolhidas e o campo "+ Adicionar categoria" */
+.field .catpick + .selbtn{margin-top:10px}
+.field .catpick{margin-top:2px}

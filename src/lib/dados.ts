@@ -3,15 +3,28 @@ import { supa } from "./supabase/client";
 import type { Avaliacao, AvaliacaoCliente, Fornecedor, Ocupado, Perfil, Reserva } from "./tipos";
 import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 
-const SEL_FORN = "*, fator_cliente, servicos(*), portfolio(*)";
+const SEL_FORN = "*, servicos(*), portfolio(*)";
 /** quem não entrou na conta não pode ler telefone, endereço, mapa e Pix (o banco recusa) */
-const SEL_PUBLICO = "id, dono_id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, bloqueios, bloqueios_h, agenda_online, tem_endereco, mostrar_local, mostrar_contato, pag_modo, pag_percentual, recebe_pix, aceita_cartao, repassa_taxas, rem_permite, rem_horas, port_cats, nota_media, nota_qtd, fator_cliente, intervalo, intervalo_auto, dur_min, servicos(*), portfolio(*)";
+const SEL_PUBLICO = "id, dono_id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, bloqueios, bloqueios_h, agenda_online, tem_endereco, mostrar_local, mostrar_contato, pag_modo, pag_percentual, recebe_pix, aceita_cartao, repassa_taxas, rem_permite, rem_horas, port_cats, nota_media, nota_qtd, intervalo, intervalo_auto, dur_min, servicos(*), portfolio(*)";
 let euId: string | null = null;
-async function sel() { const { data } = await supa().auth.getSession(); euId = data.session?.user.id ?? null; return data.session ? SEL_FORN : SEL_PUBLICO; }
+/** taxas (config pública) para o preço com taxas repassadas, iguais à função fator_cliente do banco */
+let taxas: Record<string, number> | null = null;
+async function sel() {
+  const { data } = await supa().auth.getSession(); euId = data.session?.user.id ?? null;
+  if (!taxas) {
+    const { data: c } = await supa().from("config").select("chave, valor").in("chave", ["comissao_pct", "taxa_mp_pix", "taxa_mp_cartao"]);
+    taxas = Object.fromEntries((c || []).map((x: { chave: string; valor: unknown }) => [x.chave, Number(x.valor) || 0]));
+  }
+  return data.session ? SEL_FORN : SEL_PUBLICO;
+}
+export function fatorCliente(f: { repassa_taxas?: boolean | null; recebe_pix?: boolean | null; aceita_cartao?: boolean | null }, t: Record<string, number> | null) {
+  if (!f.repassa_taxas || !f.recebe_pix || !t) return 1;
+  return 1 / (1 - ((t.comissao_pct || 0) + ((f.aceita_cartao !== false ? t.taxa_mp_cartao : t.taxa_mp_pix) || 0)) / 100);
+}
 
 function arrumar(f: Fornecedor): Fornecedor {
   // profissional que repassa as taxas: para o cliente, o preço já vem com elas (o dono vê o preço dele)
-  const k = f.dono_id !== euId ? Number(f.fator_cliente) || 1 : 1;
+  const k = f.dono_id !== euId ? fatorCliente(f, taxas) : 1;
   f.servicos = (f.servicos || []).map((s) => ({ ...s, preco: k > 1 ? Math.round(Number(s.preco) * k * 100) / 100 : Number(s.preco) })).sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome));
   f.portfolio = (f.portfolio || []).sort((a, b) => a.ordem - b.ordem);
   f.bloqueios = f.bloqueios || [];

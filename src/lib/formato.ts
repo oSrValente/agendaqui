@@ -55,3 +55,12 @@ export const fmtDur = (m: number) => { const h = Math.floor(m / 60), r = m % 60;
 /** duração do serviço ou da reserva, respeitando "a combinar" */
 export const durTxt = (s: { duracao: number; dur_a_combinar?: boolean }) => (s.dur_a_combinar ? "A combinar" : fmtDur(s.duracao));
 export const precoTxt = (s: { preco: number; a_combinar?: boolean }) => (s.a_combinar ? "A combinar" : brl(s.preco));
+/** máscara de telefone enquanto digita: (85) 9 0000-0000 ou (85) 0000-0000 */
+export const mascaraTel = (v: string) => {
+  const d = digits(v).slice(0, 11);
+  if (!d) return "";
+  if (d.length <= 2) return `(${d}`;
+  const ddd = `(${d.slice(0, 2)}) `, r = d.slice(2);
+  if (d.length <= 10) return ddd + (r.length > 4 ? `${r.slice(0, 4)}-${r.slice(4)}` : r);
+  return ddd + `${r[0]} ${r.slice(1, 5)}-${r.slice(5)}`;
+};

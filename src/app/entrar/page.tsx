@@ -6,7 +6,7 @@ import { Carregando, Ico } from "@/components/ui";
 import { ALOGO, GLOGO } from "@/components/icones";
 import { rpc } from "@/lib/dados";
 import { today } from "@/lib/datas";
-import { buscaGoogle, cnpjValido, cpfValido, digits, emailValido, mascaraCPF, msgErro } from "@/lib/formato";
+import { buscaGoogle, cnpjValido, cpfValido, digits, emailValido, mascaraCPF, mascaraTel, msgErro } from "@/lib/formato";
 import { CATS, LOGIN_APPLE, LOGIN_GOOGLE, MAPSRE, UFN } from "@/lib/constantes";
 import { useCidades } from "@/lib/cidades";
 import { supa } from "@/lib/supabase/client";
@@ -64,7 +64,7 @@ function Entrar() {
   }, [app.carregando, app.uid, app.perfil, app.fornecedor, completar, volta, router, sp, app]);
 
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
-    setF({ ...f, [k]: k === "cpf" ? mascaraCPF(e.target.value) : e.target.value });
+    setF({ ...f, [k]: k === "cpf" ? mascaraCPF(e.target.value) : k === "tel" ? mascaraTel(e.target.value) : e.target.value });
 
   async function social(p: "google" | "apple") {
     const { error } = await supa().auth.signInWithOAuth({ provider: p, options: { redirectTo: location.origin + "/auth/callback?next=" + encodeURIComponent(comVolta("/entrar?pronto=1")) } });

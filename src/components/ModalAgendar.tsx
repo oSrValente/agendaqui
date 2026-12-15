@@ -4,7 +4,7 @@ import { useApp } from "./App";
 import { CalendarioMes, Carregando } from "./ui";
 import { fornecedorPorId, ocupados as buscarOcupados, perfisPorIds, reservasDoFornecedor, rpc } from "@/lib/dados";
 import { addDays, fmtDate, fmtDateM, iso, today, toHM, toMin } from "@/lib/datas";
-import { brl, digits, durTxt, fmtDur, msgErro, precoTxt, waUrl } from "@/lib/formato";
+import { brl, digits, durTxt, fmtDur, mascaraTel, msgErro, precoTxt, waUrl } from "@/lib/formato";
 import { MARCA } from "@/config/marca";
 import { aCombinar, aceitaOnline, exigido, isOpen, nextFree, servicoMaisCurto, slots } from "@/lib/regras";
 import { PRAZO_MIN } from "@/lib/constantes";
@@ -341,7 +341,7 @@ export function ModalAgendar({ opts, fechar, abrirPagamento }: { opts: AgendarOp
               <>
                 <div className="split">
                   <label className="field"><span>Nome do cliente</span><input value={avNome} onChange={(e) => setAvNome(e.target.value)} placeholder="Ex.: Rita Gomes" /></label>
-                  <label className="field"><span>Telefone (opcional)</span><input inputMode="tel" value={avTel} onChange={(e) => setAvTel(e.target.value)} placeholder="(85) 9 0000-0000" /></label>
+                  <label className="field"><span>Telefone (opcional)</span><input inputMode="tel" value={avTel} onChange={(e) => setAvTel(mascaraTel(e.target.value))} placeholder="(85) 9 0000-0000" /></label>
                 </div>
                 <p className="muted" style={{ fontSize: ".8rem" }}>A reserva fica só na sua agenda. Se a pessoa criar conta depois com esse telefone, ela passa a ver o horário.</p>
               </>

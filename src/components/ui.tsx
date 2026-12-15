@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { colorOf, initials, waUrl, digits } from "@/lib/formato";
-import { AUTO, LOCKSVG, MOON, SUN, WALOGO } from "./icones";
+import { AUTO, MOON, SUN, WALOGO } from "./icones";
 import { DIAS, MESES, MESES_LONG } from "@/lib/constantes";
 import { addDays, dow, fmtDate, iso, parse, today } from "@/lib/datas";
 import type { Tema } from "@/lib/tipos";
@@ -26,9 +26,6 @@ export function WaBtn({ tel, msg, texto = "WhatsApp" }: { tel?: string | null; m
   );
 }
 
-export function Lock() {
-  return <span className="lock" aria-hidden="true"><Ico svg={LOCKSVG} />Bloqueado para edição</span>;
-}
 
 /** arrastar para o lado chama onPrev/onNext (muda semana ou mês) */
 export function useSwipe(onPrev: () => void, onNext: () => void) {

@@ -85,6 +85,7 @@ function CartaoDados() {
           <label className="btn sm">{c.foto ? "Trocar foto" : "Adicionar foto"}<input type="file" accept="image/*" hidden onChange={(e) => { trocarFoto(e.target.files); e.target.value = ""; }} /></label>
           {c.foto && <button className="btn sm danger" onClick={tirarFoto}>Remover foto</button>}
         </div></div>
+      <p className="muted" style={{ fontSize: ".82rem", margin: 0 }}>Escolha uma foto para seu perfil de Cliente.</p>
       <label className="field"><span>Nome</span><input value={f.nome} onChange={set("nome")} /></label>
       <label className="field"><span>Profissão</span><input value={f.prof} onChange={set("prof")} placeholder="Ex.: Professora" /></label>
       <label className="field"><span>Data de nascimento</span><input type="date" max={today()} value={f.nasc} onChange={set("nasc")} /></label>

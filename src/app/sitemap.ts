@@ -9,7 +9,7 @@ export const revalidate = 3600;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base: MetadataRoute.Sitemap = [
     { url: MARCA.site, changeFrequency: "daily", priority: 1 },
-    { url: `${MARCA.site}/instalar`, priority: 0.3 }, { url: `${MARCA.site}/privacidade`, priority: 0.2 }, { url: `${MARCA.site}/termos`, priority: 0.2 },
+    { url: `${MARCA.site}/privacidade`, priority: 0.2 }, { url: `${MARCA.site}/termos`, priority: 0.2 },
   ];
   try {
     const s = await supaServidor();

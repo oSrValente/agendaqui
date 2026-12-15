@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useApp } from "@/components/App";
 import { Estrelas } from "@/components/Estrelas";
 import { Avatar, Barra, Carregando, GoogleAgendaCard, Ico, Lock, TemaCard, WaBtn } from "@/components/ui";
-import { GLOGO } from "@/components/icones";
+import { GLOGO, MPLOGO } from "@/components/icones";
 import { MARCA } from "@/config/marca";
 import { useRecorte } from "@/components/Recorte";
 import { apagarFoto, perfisPorIds, reservasDoFornecedor, rpc, subirFoto } from "@/lib/dados";
@@ -19,7 +19,7 @@ import type { Fornecedor, Horarios, PagModo, Perfil, Reserva, Servico } from "@/
 import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 
 /** abas de gestão que aparecem na página do profissional (quando é a página dele) */
-export const ABAS_GESTAO: [string, string][] = ([["clientes", "Clientes"], ["servicos", "Serviços e preços"], ["agenda", "Dias e horários"], ["pagamento", "Regras e pagamento"], ["fotos", "Portfólio"], ["perfil", "Perfil e Google"]] as [string, string][])
+export const ABAS_GESTAO: [string, string][] = ([["clientes", "Clientes"], ["servicos", "Serviços e preços"], ["agenda", "Dias e horários"], ["pagamento", "Regras e pagamento"], ["fotos", "Portfólio"], ["perfil", "Perfil"]] as [string, string][])
   .filter(([k]) => PAGAMENTOS_ATIVOS || k !== "pagamento");
 
 /** carrega as reservas (usadas por Clientes e Dias e horários) e mostra a aba pedida */
@@ -457,17 +457,18 @@ function ContaRecebimento({ p, aba = "pagamento" }: { p: Fornecedor; aba?: strin
     catch { app.toast("Sem conexão. Tente de novo."); } finally { setEnv(false); }
   }
   if (!st) return null;
-  if (!st.ligado) return <div className="card stack" style={{ maxWidth: 680 }}><h3>Receber pelo Mercado Pago</h3>
+  const tituloMP = <h3 className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Ico svg={MPLOGO} className="logo-marca" />Conexão com Mercado Pago</h3>;
+  if (!st.ligado) return <div className="card stack" style={{ maxWidth: 680 }}>{tituloMP}
     <p className="muted" style={{ fontSize: ".85rem" }}>Em breve você poderá receber por Pix e cartão pelo Mercado Pago, com confirmação automática. Por enquanto, seus clientes pagam no local.</p></div>;
   const volta = encodeURIComponent(window.location.pathname + "?aba=" + aba);
-  if (st.conectado && p.recebe_pix) return <div className="card stack" style={{ maxWidth: 680 }}><h3>Receber pelo Mercado Pago</h3>
-    <p>✓ Sua conta Mercado Pago está ligada. Pix e cartão dos seus clientes caem direto nela e o agendamento é confirmado sozinho.</p>
-    <p className="muted" style={{ fontSize: ".85rem" }}>Taxas do Mercado Pago saem de cada pagamento. Você escolhe o prazo para receber os cartões no app do Mercado Pago.</p>
+  if (st.conectado && p.recebe_pix) return <div className="card stack" style={{ maxWidth: 680 }}>{tituloMP}
+    <p style={{ margin: 0 }}><b>✓ Sua conta está conectada ao Mercado Pago.</b><br />O pagamento dos seus clientes cai direto nela e o agendamento é confirmado automaticamente.</p>
+    <p className="muted" style={{ fontSize: ".85rem", margin: 0 }}>Taxas do Mercado Pago saem de cada pagamento.<br />Você escolhe o prazo para receber os pagamentos dos cartões no app do Mercado Pago.</p>
     {conf
       ? <div className="row"><span className="muted" style={{ fontSize: ".85rem" }}>Desligar? Seus clientes voltam a pagar no local.</span>
           <button className="btn sm danger solid" disabled={env} onClick={desligar}>Sim, desligar</button><button className="btn sm" onClick={() => setConf(false)}>Cancelar</button></div>
       : <div className="row"><button className="btn sm" onClick={() => setConf(true)}>Desligar Mercado Pago</button></div>}</div>;
-  return <div className="card stack" style={{ maxWidth: 680 }}><h3>Receber pelo Mercado Pago</h3>
+  return <div className="card stack" style={{ maxWidth: 680 }}>{tituloMP}
     <p className="muted" style={{ fontSize: ".85rem" }}>Para cobrar sinal ou pagamento antecipado por Pix ou cartão, ligue a sua conta Mercado Pago (pode ser de CPF). O dinheiro cai direto nela e o agendamento é confirmado sozinho quando o cliente paga. Enquanto não ligar, seus clientes pagam no local.</p>
     <div className="row"><a className="btn primary" href={`/api/mp/conectar?volta=${volta}`}>Ligar minha conta Mercado Pago</a></div>
   </div>;
@@ -644,6 +645,7 @@ function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
     </div>
   ) : (
     <div className="card stack"><div className="secthead"><h3>Perfil do negócio</h3><div className="row"><button className="btn sm" onClick={() => setD({ nome: p.nome, cats: p.categorias, tel: p.telefone, uf: p.uf, cidade: p.cidade, end: p.endereco, maps: p.maps_link, desc: p.descricao, vLocal: p.mostrar_local, vContato: p.mostrar_contato })}>Editar</button></div></div><Lock />
+      <div className="row" style={{ flexWrap: "nowrap" }}><Avatar id={p.id} nome={p.nome} foto={p.foto} size={72} />{!p.foto && <span className="muted" style={{ fontSize: ".85rem" }}>Sem foto de perfil. Toque em Editar para adicionar.</span>}</div>
       <dl className="view"><dt>Nome</dt><dd>{p.nome}</dd><dt>Tipos de serviço</dt><dd>{p.categorias.join(", ")}</dd><dt>Telefone</dt><dd><span className="row" style={{ gap: 8 }}>{p.telefone}<WaBtn tel={p.telefone} /></span></dd>
         <dt>Cidade</dt><dd>{p.cidade}/{p.uf}</dd>
         {p.endereco && <><dt>Endereço</dt><dd>{p.endereco}</dd></>}
@@ -652,5 +654,5 @@ function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
         <dt>Na sua página</dt><dd>Local {p.mostrar_local ? "visível" : "escondido"} · Contato {p.mostrar_contato ? "visível" : "escondido"}</dd></dl>
     </div>
   );
-  return <div className="split" style={{ alignItems: "start" }}><div className="stack">{main}<Valores rs={rs} /><ContaRecebimento p={p} aba="perfil" /></div><div className="stack"><GoogleAgendaCard /><TemaCard tema={app.tema} setTema={app.setTema} /></div></div>;
+  return <div className="split" style={{ alignItems: "start" }}><div className="stack">{main}<Valores rs={rs} /></div><div className="stack"><ContaRecebimento p={p} aba="perfil" /><GoogleAgendaCard /><TemaCard tema={app.tema} setTema={app.setTema} /></div></div>;
 }

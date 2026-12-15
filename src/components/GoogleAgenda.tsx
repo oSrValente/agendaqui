@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useApp } from "./App";
-import { GLOGO } from "./icones";
+import { GCAL, GLOGO } from "./icones";
 import { supa } from "@/lib/supabase/client";
 
 const AVISOS: Record<string, string> = {
@@ -42,7 +42,7 @@ export function GoogleAgendaCard() {
   }
 
   return (
-    <div className="card stack"><div className="secthead"><h3>Google Agenda</h3>{email && <span className="chip ok">Conectada</span>}</div>
+    <div className="card stack"><div className="secthead"><h3 className="row" style={{ gap: 8, flexWrap: "nowrap" }}><span className="logo-marca" style={{ display: "inline-flex" }} dangerouslySetInnerHTML={{ __html: GCAL }} />Google Agenda</h3>{email && <span className="chip ok">Conectada</span>}</div>
       {email
         ? <>
           <p className="muted" style={{ fontSize: ".9rem" }}>Ligada a <b style={{ color: "var(--ink)" }}>{email}</b>. Cada agendamento confirmado entra sozinho na sua agenda, e remarcações e cancelamentos são atualizados lá também.</p>

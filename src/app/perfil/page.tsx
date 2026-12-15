@@ -3,10 +3,10 @@ import { useRecorte } from "@/components/Recorte";
 import { useState } from "react";
 import { useApp } from "@/components/App";
 import { Protegido } from "@/components/Protegido";
-import { Avatar, GoogleAgendaCard, Lock, TemaCard } from "@/components/ui";
+import { Avatar, GoogleAgendaCard, TemaCard } from "@/components/ui";
 import { apagarFoto, rpc, subirFoto } from "@/lib/dados";
 import { fmtBR, idade, today } from "@/lib/datas";
-import { digits, docTipo, emailValido, fmtCPF, msgErro } from "@/lib/formato";
+import { digits, docTipo, emailValido, fmtCPF, mascaraTel, msgErro } from "@/lib/formato";
 import { UFN } from "@/lib/constantes";
 import { useCidades } from "@/lib/cidades";
 import { supa } from "@/lib/supabase/client";
@@ -88,7 +88,7 @@ function CartaoDados() {
       <label className="field"><span>Nome</span><input value={f.nome} onChange={set("nome")} /></label>
       <label className="field"><span>Profissão</span><input value={f.prof} onChange={set("prof")} placeholder="Ex.: Professora" /></label>
       <label className="field"><span>Data de nascimento</span><input type="date" max={today()} value={f.nasc} onChange={set("nasc")} /></label>
-      <label className="field"><span>Telefone</span><input inputMode="tel" value={f.tel} onChange={set("tel")} /></label>
+      <label className="field"><span>Telefone</span><input inputMode="tel" placeholder="(85) 9 0000-0000" value={f.tel} onChange={(e) => setF({ ...f, tel: mascaraTel(e.target.value) })} /></label>
       <label className="field"><span>E-mail</span><input type="email" value={f.email} onChange={set("email")} readOnly={c.login !== "email"} /></label>
       <label className="field"><span>{docTipo(pv?.cpf)}</span><input value={fmtCPF(pv?.cpf)} readOnly /></label>
       <p className="muted" style={{ fontSize: ".8rem" }}>O {docTipo(pv?.cpf)} fica ligado à conta e não pode ser alterado.</p>
@@ -102,7 +102,7 @@ function CartaoDados() {
   );
   const a = idade(pv?.nascimento);
   return (
-    <div className="card stack"><div className="secthead"><h3>Meus dados</h3><button className="btn sm" onClick={abrir}>Editar</button></div><Lock />
+    <div className="card stack"><div className="secthead"><h3>Meus dados</h3><button className="btn sm" onClick={abrir}>Editar</button></div>
       <dl className="view">
         <dt>Nome</dt><dd>{c.nome}</dd>
         <dt>Profissão</dt><dd>{c.profissao || <span className="muted">Não informada</span>}</dd>

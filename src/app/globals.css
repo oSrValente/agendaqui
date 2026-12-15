@@ -177,7 +177,6 @@ dl.view{display:grid;grid-template-columns:minmax(110px,auto) minmax(0,1fr);gap:
 dl.view dt{color:var(--muted);font-size:.85rem}
 dl.view dd{margin:0;font-weight:500;overflow-wrap:anywhere}
 .secthead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-.lock{font-size:.78rem;color:var(--muted);display:inline-flex;align-items:center;gap:4px}
 .opts{display:grid;gap:8px}
 .opts label{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer}
 .opts label input{width:auto;margin-top:3px}
@@ -388,7 +387,7 @@ input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:1
 input[type=date]::-webkit-date-and-time-value{text-align:left}
 .search .field{min-width:0}
 /* calendário semanal compacto */
-.weekcal{max-width:560px;padding:6px 8px 0;gap:4px;margin-bottom:12px}
+.weekcal{max-width:560px;margin-left:auto;margin-right:auto;padding:6px 8px 0;gap:4px;margin-bottom:12px}
 .weekcal .wk-head b{font-size:.95rem}
 .weekcal .wk-arrow{width:26px;height:26px;font-size:1.1rem}
 .weekcal .wk-link{padding:2px 6px;font-size:.82rem}
@@ -603,3 +602,5 @@ a.pcover{display:block;cursor:pointer}
 /* espaço entre as categorias escolhidas e o campo "+ Adicionar categoria" */
 .field .catpick + .selbtn{margin-top:10px}
 .field .catpick{margin-top:2px}
+/* sem ligaduras (o "fi" de "profissional" ficava grudado na fonte dos títulos) */
+body{font-variant-ligatures:no-common-ligatures}

@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/components/App";
 import { Estrelas } from "@/components/Estrelas";
-import { Avatar, Barra, Carregando, GoogleAgendaCard, Ico, Lock, TemaCard, WaBtn } from "@/components/ui";
+import { Avatar, Barra, Carregando, GoogleAgendaCard, Ico, TemaCard, WaBtn } from "@/components/ui";
 import { GLOGO, MPLOGO } from "@/components/icones";
 import { MARCA } from "@/config/marca";
 import { useRecorte } from "@/components/Recorte";
 import { apagarFoto, perfisPorIds, reservasDoFornecedor, rpc, subirFoto } from "@/lib/dados";
 import { addDays, fmtBR, fmtDate, toHM, toMin, today } from "@/lib/datas";
-import { brl, buscaGoogle, digits, fmtDur, initials, msgErro, precoTxt } from "@/lib/formato";
+import { brl, buscaGoogle, digits, fmtDur, initials, mascaraTel, msgErro, precoTxt } from "@/lib/formato";
 import { coverStyle, exigido, isPast, passoAgenda, passoAuto, lerLinkMaps, pagTexto, statusReal, vivo } from "@/lib/regras";
 import { CATS, DIAS_LONG, MAPSRE, MAXPORT, ORDEM, SERVICOS_POR_CAT, UFN } from "@/lib/constantes";
 import { useCidades } from "@/lib/cidades";
@@ -419,7 +419,7 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
         <div className="row"><button className="btn primary" onClick={salvarPag}>Salvar</button><button className="btn" onClick={() => editarPag(null)}>Cancelar</button></div>
       </div>
     ) : (
-      <div className="card stack" style={{ maxWidth: 680 }}><div className="secthead"><h3>Confirmação</h3><button className="btn sm" onClick={() => setD({ modo: p.pag_modo === "integral" ? "integral" : "parcial", pct: 50, pix: p.pix })}>Editar</button></div><Lock />
+      <div className="card stack" style={{ maxWidth: 680 }}><div className="secthead"><h3>Confirmação</h3><button className="btn sm" onClick={() => setD({ modo: p.pag_modo === "integral" ? "integral" : "parcial", pct: 50, pix: p.pix })}>Editar</button></div>
         <dl className="view"><dt>Regra</dt><dd>{pagTexto(p)}</dd></dl>
         {!p.recebe_pix && <div className="errbox" role="alert">Seus clientes ainda não conseguem agendar pelo site: ligue sua conta Mercado Pago logo abaixo para receber o pagamento. Enquanto isso, eles veem o botão do seu WhatsApp. Você continua podendo agendar clientes.</div>}
         {<p className="muted" style={{ fontSize: ".85rem" }}>Enquanto o pagamento não é feito, o horário fica reservado e aparece como &quot;Aguardando pagamento&quot;. Você também pode confirmar manualmente um pagamento recebido por fora.</p>}
@@ -593,7 +593,7 @@ function FotoPerfil({ p }: { p: Fornecedor }) {
   return <div className="stack" style={{ gap: 8, borderBottom: "1px solid var(--line)", paddingBottom: 12 }}>{recorte}<b>Foto de perfil</b><div className="row"><Avatar id={p.id} nome={p.nome} foto={p.foto} size={96} />
     <div className="stack" style={{ gap: 6 }}><label className={"btn" + (env ? " disabled" : "")}>{env ? "Enviando…" : p.foto ? "Trocar foto" : "Adicionar foto"}<input type="file" accept="image/*" hidden onChange={(e) => { trocar(e.target.files); e.target.value = ""; }} /></label>
       {p.foto && <button className="btn sm danger" onClick={remover}>Remover</button>}</div></div>
-    <p className="muted" style={{ fontSize: ".82rem", margin: 0 }}>Use uma foto sua ou o logotipo do negócio. Ela aparece só no seu perfil de profissional; o perfil de cliente tem foto própria.</p></div>;
+    <p className="muted" style={{ fontSize: ".82rem", margin: 0 }}>Escolha uma foto sua ou o logotipo do negócio para o seu perfil de profissional.</p></div>;
 }
 
 /** foto de capa do negócio (fica na aba Perfil) */
@@ -651,7 +651,7 @@ function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
             <option value="" disabled>Escolha a categoria</option>
             {CATS.filter((c) => !d.cats.includes(c)).map((c) => <option key={c} value={c}>{c}</option>)}
           </select></label>}</div>
-      <div className="field"><span>Telefone</span><input value={d.tel} onChange={set("tel")} />
+      <div className="field"><span>Telefone</span><input inputMode="tel" placeholder="(85) 9 0000-0000" value={d.tel} onChange={(e) => setD({ ...d, tel: mascaraTel(e.target.value) })} />
         <label className="row mostrar"><input type="checkbox" checked={d.vContato} onChange={(e) => setD({ ...d, vContato: e.target.checked })} />Mostrar o contato na minha página (telefone e WhatsApp)</label></div>
       <div className="split"><label className="field"><span>Estado</span><select value={d.uf} onChange={(e) => setD({ ...d, uf: e.target.value, cidade: "" })}>{Object.keys(UFN).map((u) => <option key={u} value={u}>{u} · {UFN[u]}</option>)}</select></label>
         <label className="field"><span>Cidade</span><select value={d.cidade} onChange={set("cidade")}><option value="">Escolha a cidade</option>{(cidades?.[d.uf] || []).map((c) => <option key={c}>{c}</option>)}</select></label></div>
@@ -667,7 +667,7 @@ function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
       <div className="row"><button className="btn primary" onClick={salvar}>Salvar</button><button className="btn" onClick={() => { setD(null); setGeo(null); setMsgLocal(""); }}>Cancelar</button></div>
     </div>
   ) : (
-    <div className="card stack"><div className="secthead"><h3>Perfil do negócio</h3><div className="row"><button className="btn sm" onClick={() => setD({ nome: p.nome, cats: p.categorias, tel: p.telefone, uf: p.uf, cidade: p.cidade, end: p.endereco, maps: p.maps_link, desc: p.descricao, vLocal: p.mostrar_local, vContato: p.mostrar_contato })}>Editar</button></div></div><Lock />
+    <div className="card stack"><div className="secthead"><h3>Perfil do negócio</h3><div className="row"><button className="btn sm" onClick={() => setD({ nome: p.nome, cats: p.categorias, tel: p.telefone, uf: p.uf, cidade: p.cidade, end: p.endereco, maps: p.maps_link, desc: p.descricao, vLocal: p.mostrar_local, vContato: p.mostrar_contato })}>Editar</button></div></div>
       <div className="row" style={{ flexWrap: "nowrap" }}><Avatar id={p.id} nome={p.nome} foto={p.foto} size={72} />{!p.foto && <span className="muted" style={{ fontSize: ".85rem" }}>Sem foto de perfil. Toque em Editar para adicionar.</span>}</div>
       <dl className="view"><dt>Nome</dt><dd>{p.nome}</dd><dt>Tipos de serviço</dt><dd>{p.categorias.join(", ")}</dd><dt>Telefone</dt><dd><span className="row" style={{ gap: 8 }}>{p.telefone}<WaBtn tel={p.telefone} /></span></dd>
         <dt>Cidade</dt><dd>{p.cidade}/{p.uf}</dd>

@@ -12,6 +12,7 @@ export async function POST(req: NextRequest) {
   if ("falha" in x) return x.falha;
   const { r, f, valor } = x;
   if (!f?.recebe_pix) return erro("Este profissional não recebe pagamento online.");
+  if (f.aceita_cartao === false) return erro("Este profissional recebe só por Pix.");
   try {
     const token = await tokenDo(f.id);
     if (!token) return erro("Este profissional precisa ligar de novo a conta Mercado Pago.");

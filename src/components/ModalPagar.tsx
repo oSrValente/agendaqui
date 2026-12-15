@@ -128,7 +128,7 @@ export function ModalPagar({ r, f, fechar, restam = 0 }: { r: Reserva; f: Fornec
             <button className="btn primary" onClick={jaPaguei} disabled={env}>{env ? "Conferindo…" : "Já paguei"}</button>
           </div>
         </>}
-        {!simulado && <div className="row" style={{ justifyContent: "space-between", borderTop: "1px solid var(--line, #ddd)", paddingTop: 10 }}>
+        {!simulado && f.aceita_cartao !== false && <div className="row" style={{ justifyContent: "space-between", borderTop: "1px solid var(--line, #ddd)", paddingTop: 10 }}>
           <span className="muted" style={{ fontSize: ".85rem" }}>Prefere cartão de crédito? Você paga na página segura do Mercado Pago.</span>
           <button className="btn" onClick={cartao} disabled={env}>Pagar com cartão</button></div>}
       </div>

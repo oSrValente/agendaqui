@@ -16,7 +16,7 @@ export async function reservaParaPagar(reserva: unknown) {
   const valor = Math.round((Number(r.exigido) - Number(r.pago)) * 100) / 100;
   if (valor <= 0) return { falha: erro("Nada a pagar neste agendamento.") };
   const adm = supaAdmin();
-  const { data: f } = await adm.from("fornecedores").select("id, nome, recebe_pix").eq("id", r.fornecedor_id).maybeSingle();
+  const { data: f } = await adm.from("fornecedores").select("id, nome, recebe_pix, aceita_cartao").eq("id", r.fornecedor_id).maybeSingle();
   const { data: pf } = await adm.from("perfis").select("nome, email").eq("id", user.id).maybeSingle();
   const { data: pv } = await adm.from("perfis_privados").select("cpf").eq("id", user.id).maybeSingle();
   const [a, m, d] = String(r.data).split("-");

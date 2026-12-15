@@ -19,7 +19,7 @@ import type { Fornecedor, Horarios, PagModo, Perfil, Reserva, Servico } from "@/
 import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 
 /** abas de gestão que aparecem na página do profissional (quando é a página dele) */
-export const ABAS_GESTAO: [string, string][] = ([["clientes", "Clientes"], ["servicos", "Serviços e preços"], ["agenda", "Dias e horários"], ["pagamento", "Regras e pagamento"], ["fotos", "Portfólio"], ["perfil", "Perfil"]] as [string, string][])
+export const ABAS_GESTAO: [string, string][] = ([["clientes", "Clientes"], ["servicos", "Serviços e preços"], ["agenda", "Dias e horários"], ["pagamento", "Regras de pagamento"], ["fotos", "Portfólio"], ["perfil", "Perfil"]] as [string, string][])
   .filter(([k]) => PAGAMENTOS_ATIVOS || k !== "pagamento");
 
 /** carrega as reservas (usadas por Clientes e Dias e horários) e mostra a aba pedida */
@@ -440,25 +440,30 @@ function TipoPagamento({ p }: { p: Fornecedor }) {
   const txtCartao = `No Pix, cerca de 2%. No cartão de crédito, cerca de 6% por pagamento (Mercado Pago + ${MARCA.nome}).`;
   const taxas = <p className="muted" style={{ fontSize: ".85rem" }}>As taxas saem do valor que você recebe. As taxas do Mercado Pago pode mudar conforme o prazo que você escolher para receber as vendas no cartão no app do Mercado Pago.</p>;
   const txtRepassa = "Os preços que o cliente vê no site já vêm com as taxas do Mercado Pago e do site somadas. Você continua cadastrando o seu preço, e o que você recebe pelo site fica próximo do valor cheio do serviço.";
+  const txtTrava = "Com as taxas repassadas ao cliente, o pagamento fica via cartão e Pix.";
+  const sub = (t: string) => <h4 style={{ margin: 0, fontSize: "1rem" }}>{t}</h4>;
   async function salvar() {
     if (!d) return;
-    if (await salvarForn(app, p.id, { aceita_cartao: d.cartao, repassa_taxas: d.repassa }, "Tipo de pagamento salvo.")) setD(null);
+    if (await salvarForn(app, p.id, { aceita_cartao: d.repassa ? true : d.cartao, repassa_taxas: d.repassa }, "Pagamento salvo.")) setD(null);
   }
-  const o = (v: boolean, t: string, sub: string) => <label className={d?.cartao === v ? "on" : ""}><input type="radio" name="pg-meio" checked={d?.cartao === v} onChange={() => setD({ ...d!, cartao: v })} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{sub}</span></span></label>;
-  const r = (v: boolean, t: string, sub: string) => <label className={d?.repassa === v ? "on" : ""}><input type="radio" name="pg-repassa" checked={d?.repassa === v} onChange={() => setD({ ...d!, repassa: v })} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{sub}</span></span></label>;
-  if (d) return <div className="card stack" style={{ maxWidth: 680 }}><h3>Editar tipo de pagamento</h3>
-    <div className="opts">{o(false, "Via Pix", txtPix)}{o(true, "Via cartão e Pix", txtCartao)}</div>
-    {taxas}
-    <span className="label">Quem paga as taxas</span>
-    <div className="opts">{r(false, "Eu pago as taxas", "As taxas saem do valor que você recebe. O cliente paga só o valor do serviço.")}
+  const o = (v: boolean, t: string, txt: string, travado = false) => <label className={d?.cartao === v ? "on" : ""} style={travado ? { opacity: .5 } : undefined}><input type="radio" name="pg-meio" disabled={travado} checked={d?.cartao === v} onChange={() => setD({ ...d!, cartao: v })} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{txt}</span></span></label>;
+  const r = (v: boolean, t: string, txt: string) => <label className={d?.repassa === v ? "on" : ""}><input type="radio" name="pg-repassa" checked={d?.repassa === v} onChange={() => setD({ cartao: v ? true : d!.cartao, repassa: v })} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{txt}</span></span></label>;
+  if (d) return <div className="card stack" style={{ maxWidth: 680 }}><h3>Editar pagamento</h3>
+    {sub("Quem paga as taxas")}
+    <div className="opts">{r(false, "Pagar as Taxas", "As taxas saem do valor que você recebe. O cliente paga só o valor do serviço.")}
       {r(true, "Repassar as taxas ao cliente", txtRepassa)}</div>
+    {sub("Tipo de pagamento")}
+    <div className="opts">{o(false, "Via Pix", txtPix, d.repassa)}{o(true, "Via cartão e Pix", txtCartao)}</div>
+    {d.repassa ? <p className="muted" style={{ fontSize: ".85rem" }}>{txtTrava}</p> : taxas}
     <div className="row"><button className="btn primary" onClick={salvar}>Salvar</button><button className="btn" onClick={() => setD(null)}>Cancelar</button></div>
   </div>;
-  return <div className="card stack" style={{ maxWidth: 680 }}><div className="secthead"><h3>Tipo de pagamento</h3><button className="btn sm" onClick={() => setD({ cartao: atual, repassa })}>Editar</button></div>
-    <dl className="view"><dt>Seus clientes pagam</dt><dd>{atual ? "Via cartão e Pix" : "Via Pix"}</dd>
-      <dt>Taxas</dt><dd>{repassa ? "Repassadas ao cliente" : "Pagas por você"}</dd></dl>
-    <p className="muted" style={{ fontSize: ".85rem" }}>{atual ? txtCartao : txtPix}</p>
+  return <div className="card stack" style={{ maxWidth: 680 }}><div className="secthead"><h3>Pagamento</h3><button className="btn sm" onClick={() => setD({ cartao: atual, repassa })}>Editar</button></div>
+    {sub("Quem paga as taxas")}
+    <dl className="view"><dt>Taxas</dt><dd>{repassa ? "Repassadas ao cliente" : "Pagas por você"}</dd></dl>
     {repassa ? <p className="muted" style={{ fontSize: ".85rem" }}>{txtRepassa}</p> : taxas}
+    {sub("Tipo de pagamento")}
+    <dl className="view"><dt>Seus clientes pagam</dt><dd>{atual ? "Via cartão e Pix" : "Via Pix"}</dd></dl>
+    <p className="muted" style={{ fontSize: ".85rem" }}>{atual ? txtCartao : txtPix}</p>
   </div>;
 }
 

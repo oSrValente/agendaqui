@@ -399,41 +399,60 @@ function IntervaloCard({ p }: { p: Fornecedor }) {
 
 function AbaPagamento({ p }: { p: Fornecedor }) {
   const app = useApp();
-  const [d, setD] = useState<{ modo: PagModo; pct: number; pix: string; cartao: boolean } | null>(null);
+  const [d, setD] = useState<{ modo: PagModo; pct: number; pix: string } | null>(null);
   const [erroPag, setErroPag] = useState("");
   const editarPag = (v: typeof d) => { setErroPag(""); setD(v); };
   async function salvarPag() {
     if (!d) return;
     setErroPag("");
     // 15/12: o cliente sempre paga antes, sinal de 50% ou o valor todo
-    if (await salvarForn(app, p.id, { pag_modo: d.modo, pag_percentual: d.modo === "integral" ? 100 : 50, pix: d.pix.trim(), aceita_cartao: d.cartao }, "Regra de pagamento salva.")) setD(null);
+    if (await salvarForn(app, p.id, { pag_modo: d.modo, pag_percentual: d.modo === "integral" ? 100 : 50, pix: d.pix.trim() }, "Regra de confirmação salva.")) setD(null);
   }
   const o = (v: PagModo, t: string, sub: string) => <label className={d!.modo === v ? "on" : ""}><input type="radio" name="pg-modo" checked={d!.modo === v} onChange={() => editarPag({ ...d!, modo: v })} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{sub}</span></span></label>;
   return <>
     {d ? (
-      <div className="card stack" style={{ maxWidth: 680 }}><h3>Editar confirmação e pagamento</h3>
+      <div className="card stack" style={{ maxWidth: 680 }}><h3>Editar confirmação</h3>
         <div className="opts">{o("parcial", "Pagamento parcial (sinal de 50%)", "O cliente paga metade do valor para confirmar o horário. O restante é pago no local.")}
           {o("integral", "Pagamento integral", "O cliente paga o valor total para confirmar o horário.")}</div>
-        <span className="label">Como o cliente pode pagar</span>
-        <div className="opts">
-          <label className={!d.cartao ? "on" : ""}><input type="radio" name="pg-meio" checked={!d.cartao} onChange={() => editarPag({ ...d, cartao: false })} /><span><b>Só Pix</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>Taxa total de cerca de 2% por pagamento (Mercado Pago + {MARCA.nome}).</span></span></label>
-          <label className={d.cartao ? "on" : ""}><input type="radio" name="pg-meio" checked={d.cartao} onChange={() => editarPag({ ...d, cartao: true })} /><span><b>Pix e cartão</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>No Pix, cerca de 2%. No cartão de crédito, cerca de 6% por pagamento (Mercado Pago + {MARCA.nome}).</span></span></label>
-        </div>
-        <p className="muted" style={{ fontSize: ".85rem" }}>As taxas saem do valor que você recebe. As taxas do Mercado Pago pode mudar conforme o prazo que você escolher para receber as vendas no cartão no app do Mercado Pago.</p>
         <p className="muted" style={{ fontSize: ".85rem" }}>Todo agendamento feito pelo cliente é automaticamente confirmado com pagamento.</p>
-        {!p.recebe_pix && <p className="muted" style={{ fontSize: ".85rem" }}>Para receber por Pix ou cartão, ligue também sua conta Mercado Pago logo abaixo.</p>}
         {erroPag && <div className="errbox" role="alert">{erroPag}</div>}
         <div className="row"><button className="btn primary" onClick={salvarPag}>Salvar</button><button className="btn" onClick={() => editarPag(null)}>Cancelar</button></div>
       </div>
     ) : (
-      <div className="card stack" style={{ maxWidth: 680 }}><div className="secthead"><h3>Confirmação e pagamento</h3><button className="btn sm" onClick={() => setD({ modo: p.pag_modo === "integral" ? "integral" : "parcial", pct: 50, pix: p.pix, cartao: p.aceita_cartao !== false })}>Editar</button></div><Lock />
-        <dl className="view"><dt>Regra</dt><dd>{pagTexto(p)}</dd><dt>Formas de pagamento</dt><dd>{p.aceita_cartao === false ? "Só Pix (taxa de cerca de 2%)" : "Pix (cerca de 2%) e cartão (cerca de 6%)"}</dd></dl>
+      <div className="card stack" style={{ maxWidth: 680 }}><div className="secthead"><h3>Confirmação</h3><button className="btn sm" onClick={() => setD({ modo: p.pag_modo === "integral" ? "integral" : "parcial", pct: 50, pix: p.pix })}>Editar</button></div><Lock />
+        <dl className="view"><dt>Regra</dt><dd>{pagTexto(p)}</dd></dl>
         {!p.recebe_pix && <div className="errbox" role="alert">Seus clientes ainda não conseguem agendar pelo site: ligue sua conta Mercado Pago logo abaixo para receber o pagamento. Enquanto isso, eles veem o botão do seu WhatsApp. Você continua podendo agendar clientes.</div>}
         {<p className="muted" style={{ fontSize: ".85rem" }}>Enquanto o pagamento não é feito, o horário fica reservado e aparece como &quot;Aguardando pagamento&quot;. Você também pode confirmar manualmente um pagamento recebido por fora.</p>}
       </div>
     )}
+    <TipoPagamento p={p} />
     <ContaRecebimento p={p} />
   </>;
+}
+
+/** o profissional escolhe se o cliente paga só por Pix ou por cartão e Pix */
+function TipoPagamento({ p }: { p: Fornecedor }) {
+  const app = useApp();
+  const [cartao, setCartao] = useState<boolean | null>(null);
+  const atual = p.aceita_cartao !== false;
+  const txtPix = `Taxa total de cerca de 2% por pagamento (Mercado Pago + ${MARCA.nome}).`;
+  const txtCartao = `No Pix, cerca de 2%. No cartão de crédito, cerca de 6% por pagamento (Mercado Pago + ${MARCA.nome}).`;
+  const taxas = <p className="muted" style={{ fontSize: ".85rem" }}>As taxas saem do valor que você recebe. As taxas do Mercado Pago pode mudar conforme o prazo que você escolher para receber as vendas no cartão no app do Mercado Pago.</p>;
+  async function salvar() {
+    if (cartao === null) return;
+    if (await salvarForn(app, p.id, { aceita_cartao: cartao }, "Tipo de pagamento salvo.")) setCartao(null);
+  }
+  const o = (v: boolean, t: string, sub: string) => <label className={cartao === v ? "on" : ""}><input type="radio" name="pg-meio" checked={cartao === v} onChange={() => setCartao(v)} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{sub}</span></span></label>;
+  if (cartao !== null) return <div className="card stack" style={{ maxWidth: 680 }}><h3>Editar tipo de pagamento</h3>
+    <div className="opts">{o(false, "Via Pix", txtPix)}{o(true, "Via cartão e Pix", txtCartao)}</div>
+    {taxas}
+    <div className="row"><button className="btn primary" onClick={salvar}>Salvar</button><button className="btn" onClick={() => setCartao(null)}>Cancelar</button></div>
+  </div>;
+  return <div className="card stack" style={{ maxWidth: 680 }}><div className="secthead"><h3>Tipo de pagamento</h3><button className="btn sm" onClick={() => setCartao(atual)}>Editar</button></div>
+    <dl className="view"><dt>Seus clientes pagam</dt><dd>{atual ? "Via cartão e Pix" : "Via Pix"}</dd></dl>
+    <p className="muted" style={{ fontSize: ".85rem" }}>{atual ? txtCartao : txtPix}</p>
+    {taxas}
+  </div>;
 }
 
 /** conta Mercado Pago do profissional: é para onde vai o dinheiro dos Pix e cartões dos clientes dele */

@@ -431,7 +431,7 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
 }
 
 /** conta Mercado Pago do profissional: é para onde vai o dinheiro dos Pix e cartões dos clientes dele */
-function ContaRecebimento({ p }: { p: Fornecedor }) {
+function ContaRecebimento({ p, aba = "pagamento" }: { p: Fornecedor; aba?: string }) {
   const app = useApp();
   const [st, setSt] = useState<{ ligado: boolean; conectado: boolean } | null>(null);
   const [env, setEnv] = useState(false);
@@ -453,7 +453,7 @@ function ContaRecebimento({ p }: { p: Fornecedor }) {
   if (!st) return null;
   if (!st.ligado) return <div className="card stack" style={{ maxWidth: 680 }}><h3>Receber pelo Mercado Pago</h3>
     <p className="muted" style={{ fontSize: ".85rem" }}>Em breve você poderá receber por Pix e cartão pelo Mercado Pago, com confirmação automática. Por enquanto, seus clientes pagam no local.</p></div>;
-  const volta = encodeURIComponent(window.location.pathname + "?aba=pagamento");
+  const volta = encodeURIComponent(window.location.pathname + "?aba=" + aba);
   if (st.conectado && p.recebe_pix) return <div className="card stack" style={{ maxWidth: 680 }}><h3>Receber pelo Mercado Pago</h3>
     <p>✓ Sua conta Mercado Pago está ligada. Pix e cartão dos seus clientes caem direto nela e o agendamento é confirmado sozinho.</p>
     <p className="muted" style={{ fontSize: ".85rem" }}>Taxas do Mercado Pago saem de cada pagamento. Você escolhe o prazo para receber os cartões no app do Mercado Pago.</p>
@@ -644,5 +644,5 @@ function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
         <dt>Na sua página</dt><dd>Local {p.mostrar_local ? "visível" : "escondido"} · Contato {p.mostrar_contato ? "visível" : "escondido"}</dd></dl>
     </div>
   );
-  return <div className="split" style={{ alignItems: "start" }}><div className="stack">{main}<FotoPerfil p={p} /><FotoCapa p={p} /></div><div className="stack"><Valores rs={rs} /><GoogleAgendaCard /><TemaCard tema={app.tema} setTema={app.setTema} /></div></div>;
+  return <div className="split" style={{ alignItems: "start" }}><div className="stack">{main}<ContaRecebimento p={p} aba="perfil" /><FotoPerfil p={p} /><FotoCapa p={p} /></div><div className="stack"><Valores rs={rs} /><GoogleAgendaCard /><TemaCard tema={app.tema} setTema={app.setTema} /></div></div>;
 }

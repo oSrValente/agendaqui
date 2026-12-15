@@ -31,6 +31,7 @@ export type Reserva = {
   servico_id: string | null; servico: string; duracao: number; preco: number; a_combinar: boolean; dur_a_combinar: boolean;
   itens: { id: string; nome: string; duracao: number; preco: number; a_combinar: boolean; dur_a_combinar: boolean; qtd?: number }[]; data: string; hora: string; status: Status;
   exigido: number; pago: number; expira_em: string | null; cancelado_por: string | null; criado_em: string;
+  devolver?: boolean; devolvido_em?: string | null;
   gcal_cliente: boolean; gcal_fornecedor: boolean;
 };
 export type Ocupado = { reserva_id: string; fornecedor_id: string; data: string; hora: string; duracao: number };

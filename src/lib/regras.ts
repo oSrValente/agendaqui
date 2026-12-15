@@ -63,6 +63,10 @@ export function podeRemarcar(b: Reserva, p: Fornecedor): { ok: boolean; msg?: st
   if (msAte(b.data, b.hora) < p.rem_horas * 3600000) return { ok: false, msg: `O prazo para remarcar acabou (até ${p.rem_horas}h antes).` };
   return { ok: true };
 }
+/** o que acontece com o valor pago se a reserva for cancelada agora (regra do banco: _marcar_devolucao) */
+export function devolveAoCancelar(b: Reserva, p: Fornecedor, quem: "cliente" | "fornecedor"): boolean {
+  return quem === "fornecedor" || msAte(b.data, b.hora) >= p.rem_horas * 3600000;
+}
 export const mapsUrl = (p: Fornecedor) => p.geo_lat != null && p.geo_lng != null
   ? `https://www.google.com/maps/dir/?api=1&destination=${p.geo_lat},${p.geo_lng}`
   : p.maps_link || "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(p.endereco + ", " + p.cidade + " - " + p.uf);

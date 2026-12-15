@@ -419,8 +419,8 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
           <label className={!d.cartao ? "on" : ""}><input type="radio" name="pg-meio" checked={!d.cartao} onChange={() => editarPag({ ...d, cartao: false })} /><span><b>Só Pix</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>Taxa total de cerca de 2% por pagamento (Mercado Pago + {MARCA.nome}).</span></span></label>
           <label className={d.cartao ? "on" : ""}><input type="radio" name="pg-meio" checked={d.cartao} onChange={() => editarPag({ ...d, cartao: true })} /><span><b>Pix e cartão</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>No Pix, cerca de 2%. No cartão de crédito, cerca de 6% por pagamento (Mercado Pago + {MARCA.nome}).</span></span></label>
         </div>
-        <p className="muted" style={{ fontSize: ".85rem" }}>As taxas saem do valor que você recebe. A parte do Mercado Pago pode mudar conforme o prazo que você escolher para receber os cartões no app do Mercado Pago.</p>
-        <p className="muted" style={{ fontSize: ".85rem" }}>Todo agendamento feito pelo cliente é confirmado com pagamento. Só você pode agendar um cliente sem pagamento.</p>
+        <p className="muted" style={{ fontSize: ".85rem" }}>As taxas saem do valor que você recebe. As taxas do Mercado Pago pode mudar conforme o prazo que você escolher para receber as vendas no cartão no app do Mercado Pago.</p>
+        <p className="muted" style={{ fontSize: ".85rem" }}>Todo agendamento feito pelo cliente é automaticamente confirmado com pagamento.</p>
         {!p.recebe_pix && <p className="muted" style={{ fontSize: ".85rem" }}>Para receber por Pix ou cartão, ligue também sua conta Mercado Pago logo abaixo.</p>}
         {erroPag && <div className="errbox" role="alert">{erroPag}</div>}
         <div className="row"><button className="btn primary" onClick={salvarPag}>Salvar</button><button className="btn" onClick={() => editarPag(null)}>Cancelar</button></div>

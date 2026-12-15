@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useApp } from "@/components/App";
 import { Protegido } from "@/components/Protegido";
 import { Ticket } from "@/components/Ticket";
-import { Avatar, Carregando, Semana, type EstadoSemana } from "@/components/ui";
+import { Avatar, Barra, Carregando, Semana, type EstadoSemana } from "@/components/ui";
 import { fornecedoresPorIds, minhasAvaliacoes, notasClientes, reservasDoCliente } from "@/lib/dados";
 import { Estrelas } from "@/components/Estrelas";
 import { supa } from "@/lib/supabase/client";
@@ -63,6 +63,8 @@ function AgendaCliente() {
   void app.tick;
   const next = rs.filter((b) => vivo(b) && !isPast(b));
   const hist = rs.filter((b) => !vivo(b) || isPast(b)).reverse();
+  const cancelados = hist.filter((b) => ["cancelada", "expirada"].includes(statusReal(b)));
+  const feitos = hist.filter((b) => !cancelados.includes(b));
   // todos com quem já agendou (mesmo cancelado) e os que marcou "Sou cliente"
   // e tira os que a pessoa desmarcou em "Sou cliente"
   const fora = new Set(vinc.filter((x) => !x.ativo).map((x) => x.fornecedor_id));
@@ -90,7 +92,8 @@ function AgendaCliente() {
             {bs.length ? bs.map(tk) : <div className="empty">Nenhum agendamento neste dia.</div>}</>; })() : <>
             <h2>Próximos agendamentos</h2>
             {next.length ? next.map(tk) : <div className="empty">Você não tem horários marcados. <Link href="/">Buscar um profissional</Link></div>}
-            {hist.length > 0 && <><h2 style={{ marginTop: 12 }}>Histórico</h2>{hist.map(tk)}</>}
+            {feitos.length > 0 && <Barra titulo="Histórico" qtd={feitos.length} style={{ marginTop: 12 }}>{feitos.map(tk)}</Barra>}
+            {cancelados.length > 0 && <Barra titulo="Cancelados" qtd={cancelados.length}>{cancelados.map(tk)}</Barra>}
           </>}
         </div>
         <aside className="stack">

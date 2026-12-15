@@ -12,7 +12,7 @@ import { apagarFoto, perfisPorIds, reservasDoFornecedor, rpc, subirFoto } from "
 import { addDays, fmtBR, fmtDate, toHM, toMin, today } from "@/lib/datas";
 import { brl, buscaGoogle, digits, fmtDur, initials, msgErro, precoTxt } from "@/lib/formato";
 import { coverStyle, exigido, isPast, passoAgenda, passoAuto, lerLinkMaps, pagTexto, statusReal, vivo } from "@/lib/regras";
-import { CATS, DIAS_LONG, MAPSRE, MAXPORT, ORDEM, UFN } from "@/lib/constantes";
+import { CATS, DIAS_LONG, MAPSRE, MAXPORT, ORDEM, SERVICOS_POR_CAT, UFN } from "@/lib/constantes";
 import { useCidades } from "@/lib/cidades";
 import { supa } from "@/lib/supabase/client";
 import type { Fornecedor, Horarios, PagModo, Perfil, Reserva, Servico } from "@/lib/tipos";
@@ -133,7 +133,8 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
   /** janela aberta: serviço novo ou um serviço existente sendo editado */
   const [janela, setJanela] = useState<{ s?: Servico } | null>(novo ? {} : null);
   useEffect(() => { if (novo) router.replace(`/f/${p.slug}?aba=servicos`, { scroll: false }); }, [novo, router]);
-  const linha = (s: Servico, ordem: number) => ({ id: s.id, fornecedor_id: p.id, nome: s.nome.trim(), descricao: (s.descricao || "").trim(), duracao: s.duracao, preco: s.a_combinar ? 0 : s.preco, a_combinar: s.a_combinar, dur_a_combinar: s.dur_a_combinar, ordem });
+  // "preço a combinar" saiu em 15/12: todo serviço tem preço (o cliente paga antes)
+  const linha = (s: Servico, ordem: number) => ({ id: s.id, fornecedor_id: p.id, nome: s.nome.trim(), descricao: (s.descricao || "").trim(), duracao: s.duracao, preco: s.preco, a_combinar: false, dur_a_combinar: s.dur_a_combinar, ordem });
 
   async function reordenar(l: Servico[]) {
     const { error } = await supa().from("servicos").upsert(l.map((s, i) => linha(s, i)));
@@ -155,14 +156,14 @@ function AbaServicos({ p, novo }: { p: Fornecedor; novo: boolean }) {
   return (
     <div className="card stack"><div className="secthead"><h3>Serviços e preços</h3>
       <div className="row"><button className="btn sm primary" onClick={() => setJanela({})}>+ Adicionar serviço</button></div></div>
-      {!p.servicos.length ? <div className="empty">Nenhum serviço cadastrado ainda. Clique em <b>+ Adicionar serviço</b> para criar o primeiro, com nome, duração e preço (ou preço a combinar).</div> : (
+      {!p.servicos.length ? <div className="empty">Nenhum serviço cadastrado ainda. Clique em <b>+ Adicionar serviço</b> para criar o primeiro, com nome, duração e preço.</div> : (
         <>{p.servicos.length > 1 && <p className="muted" style={{ fontSize: ".85rem", margin: 0 }}>Segure em <b>⠿</b> e arraste para mudar a ordem em que os serviços aparecem. Para mudar um serviço, toque em <b>Editar</b> nele.</p>}
         <Arrastavel itens={p.servicos} aoSoltar={reordenar} render={(s, alca) => (
           <div className="svcbloco">{alca}
             <div className="svcb-nome"><b>{s.nome}</b>{s.descricao && <div className="muted svcd">{s.descricao}</div>}</div>
             <div className="svcb-info"><span>{s.dur_a_combinar ? <>A combinar <span className="muted">(reserva {fmtDur(s.duracao)})</span></> : fmtDur(s.duracao)}</span>
               <b className="price">{precoTxt(s)}</b>
-              {p.pag_modo !== "nenhum" && <small className="muted">Antecipado: {s.a_combinar || s.dur_a_combinar ? "nada" : brl(exigido(p, s.preco))}</small>}
+              <small className="muted">Antecipado: {s.a_combinar ? "nada" : brl(exigido(p, s.preco))}</small>
               <button className="btn sm" onClick={() => setJanela({ s })} aria-label={`Editar ${s.nome}`}>Editar</button></div>
           </div>)} /></>)}
       {janela && <NovoServico p={p} inicial={janela.s} fechar={() => setJanela(null)} pronto={gravar} excluir={janela.s ? () => excluir(janela.s!) : undefined} />}
@@ -201,16 +202,19 @@ function conferirServicos(l: Servico[]): string {
   if (l.some((s) => !s.nome.trim())) return "Dê um nome para cada serviço.";
   if (l.some((s) => s.duracao < 5)) return "Informe a duração de cada serviço.";
   if (l.some((s) => s.duracao > 720)) return "A duração máxima é de 12 horas.";
+  if (l.some((s) => !(s.preco > 0))) return "Informe o preço de cada serviço.";
   return "";
 }
 
 /** janela com os campos de um serviço (novo ou sendo editado) */
 function NovoServico({ p, inicial, fechar, pronto, excluir }: { p: Fornecedor; inicial?: Servico; fechar: () => void; pronto: (s: Servico) => Promise<void>; excluir?: () => Promise<void> }) {
   const app = useApp();
-  const [s, setS] = useState<Servico>(inicial ? { ...inicial } : { id: crypto.randomUUID(), fornecedor_id: p.id, nome: "", descricao: "", duracao: 60, preco: 0, a_combinar: false, dur_a_combinar: false, ordem: 0 });
+  const [s, setS] = useState<Servico>(inicial ? { ...inicial, a_combinar: false } : { id: crypto.randomUUID(), fornecedor_id: p.id, nome: "", descricao: "", duracao: 60, preco: 0, a_combinar: false, dur_a_combinar: false, ordem: 0 });
   const [env, setEnv] = useState(false);
   const [confExc, setConfExc] = useState(false);
   const h = Math.floor(s.duracao / 60), m = s.duracao % 60;
+  const ja = new Set(p.servicos.map((x) => x.nome.trim().toLowerCase()));
+  const sugestoes = [...new Set(p.categorias.flatMap((c) => SERVICOS_POR_CAT[c] || []))].filter((x) => !ja.has(x.toLowerCase()));
   async function ok() {
     const n = { ...s, nome: s.nome.trim(), descricao: (s.descricao || "").trim() };
     const erro = conferirServicos([n]); if (erro) { app.toast(erro); return; }
@@ -221,16 +225,20 @@ function NovoServico({ p, inicial, fechar, pronto, excluir }: { p: Fornecedor; i
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby="nsTit">
         <h2 id="nsTit" style={{ fontSize: "1.3rem" }}>{inicial ? "Editar serviço" : "Novo serviço"}</h2>
         <label className="field"><span>Nome do serviço</span><input autoFocus={!inicial} value={s.nome} onChange={(e) => setS({ ...s, nome: e.target.value })} placeholder="Ex.: Corte masculino" /></label>
+        {!inicial && sugestoes.length > 0 && <div className="field"><span>Sugestões para o seu tipo de serviço</span>
+          <div className="pchips">{sugestoes.map((x) => <button key={x} type="button" className={s.nome === x ? "on" : ""} onClick={() => setS({ ...s, nome: x })}>{x}</button>)}</div></div>}
         <label className="field"><span>Descrição (opcional)</span><textarea rows={3} maxLength={300} value={s.descricao || ""} onChange={(e) => setS({ ...s, descricao: e.target.value })} placeholder="O que está incluso, observações…" /></label>
         <div className="field"><span>Duração</span>
           <div className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
-            <select aria-label="Horas" value={h} onChange={(e) => setS({ ...s, duracao: Number(e.target.value) * 60 + m })}>{Array.from({ length: 13 }, (_, x) => <option key={x} value={x}>{x}h</option>)}</select>
-            <select aria-label="Minutos" value={m} onChange={(e) => setS({ ...s, duracao: h * 60 + Number(e.target.value) })}>{[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((x) => <option key={x} value={x}>{x}min</option>)}</select></div>
-          <label className="row" style={{ gap: 6, flexWrap: "nowrap", fontSize: ".9rem" }}><input type="checkbox" checked={s.dur_a_combinar} onChange={(e) => setS({ ...s, dur_a_combinar: e.target.checked })} />Duração a combinar</label>
-          {s.dur_a_combinar && <span className="muted" style={{ fontSize: ".8rem" }}>O tempo acima fica reservado na agenda.</span>}</div>
-        <div className="field"><span>Preço (R$)</span>
-          {!s.a_combinar && <input type="number" min="0" step="0.01" inputMode="decimal" value={s.preco || ""} placeholder="0,00" onChange={(e) => setS({ ...s, preco: Number(e.target.value) || 0 })} />}
-          <label className="row" style={{ gap: 6, flexWrap: "nowrap", fontSize: ".9rem" }}><input type="checkbox" checked={s.a_combinar} onChange={(e) => setS({ ...s, a_combinar: e.target.checked })} />Preço a combinar</label></div>
+            <select aria-label="Horas" value={s.dur_a_combinar ? "comb" : h} onChange={(e) => e.target.value === "comb" ? setS({ ...s, dur_a_combinar: true }) : setS({ ...s, dur_a_combinar: false, duracao: Number(e.target.value) * 60 + m })}>
+              <option value="comb">Duração a combinar</option>{Array.from({ length: 13 }, (_, x) => <option key={x} value={x}>{x}h</option>)}</select>
+            {!s.dur_a_combinar && <select aria-label="Minutos" value={m} onChange={(e) => setS({ ...s, duracao: h * 60 + Number(e.target.value) })}>{[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((x) => <option key={x} value={x}>{x}min</option>)}</select>}</div>
+          {s.dur_a_combinar && <div className="stack" style={{ gap: 4 }}><span className="muted" style={{ fontSize: ".8rem", textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>Tempo que fica reservado na agenda até vocês combinarem:</span>
+            <div className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
+              <select aria-label="Horas reservadas" value={h} onChange={(e) => setS({ ...s, duracao: Number(e.target.value) * 60 + m })}>{Array.from({ length: 13 }, (_, x) => <option key={x} value={x}>{x}h</option>)}</select>
+              <select aria-label="Minutos reservados" value={m} onChange={(e) => setS({ ...s, duracao: h * 60 + Number(e.target.value) })}>{[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map((x) => <option key={x} value={x}>{x}min</option>)}</select></div></div>}</div>
+        <label className="field"><span>Preço (R$)</span>
+          <input type="number" min="0" step="0.01" inputMode="decimal" value={s.preco || ""} placeholder="0,00" onChange={(e) => setS({ ...s, preco: Number(e.target.value) || 0 })} /></label>
         <div className="row"><button className="btn primary" onClick={ok} disabled={env}>{env ? "Salvando…" : inicial ? "Salvar" : "Adicionar serviço"}</button><button className="btn" onClick={fechar}>Cancelar</button></div>
         {excluir && (confExc
           ? <div className="row" style={{ alignItems: "center" }}><span className="muted" style={{ fontSize: ".88rem" }}>Excluir este serviço? Os agendamentos já feitos continuam na agenda.</span>
@@ -294,12 +302,12 @@ function AbaHorarios({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
     <IntervaloCard p={p} />
     <RemarcacaoCard p={p} />
     {!h ? (
-      <div className="card stack"><div className="secthead"><h3>Horário de cada dia</h3><button className="btn sm" onClick={() => setH(JSON.parse(JSON.stringify(p.horarios)))}>Editar</button></div><Lock />
+      <div className="card stack"><div className="secthead"><h3>Horários</h3><button className="btn sm" onClick={() => setH(JSON.parse(JSON.stringify(p.horarios)))}>Editar</button></div>
         <div className="tablewrap"><table className="svcs"><thead><tr><th>Dia</th><th>Atendimento</th><th>Pausa</th></tr></thead><tbody>
           {ORDEM.map((d) => { const x = p.horarios[d]; return <tr key={d}><td><b>{DIAS_LONG[d]}</b></td><td className="price">{x?.ativo ? `${x.inicio} – ${x.fim}` : <span className="muted">Fechado</span>}</td><td className="price">{x?.ativo && x.pausaIni ? `${x.pausaIni} – ${x.pausaFim}` : <span className="muted">—</span>}</td></tr>; })}
         </tbody></table></div></div>
     ) : (
-      <div className="card stack"><div className="secthead"><h3>Editando horário de cada dia</h3><button className="btn sm" onClick={copiarSegunda}>Copiar horário de segunda para os dias marcados</button></div>
+      <div className="card stack"><div className="secthead"><h3>Editando horários</h3><button className="btn sm" onClick={copiarSegunda}>Copiar horário de segunda para os dias marcados</button></div>
         <div className="tablewrap"><table className="svcs week"><thead><tr><th>Dia</th><th>Atende</th><th>Início</th><th>Fim</th><th>Pausa início</th><th>Pausa fim</th></tr></thead><tbody>
           {ORDEM.map((d) => { const x = h[d]; return <tr key={d}><td><b>{DIAS_LONG[d]}</b></td>
             <td><input type="checkbox" checked={x.ativo} onChange={(e) => set(d, "ativo", e.target.checked)} aria-label={`Atende ${DIAS_LONG[d]}`} /></td>
@@ -316,7 +324,7 @@ function AbaHorarios({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
       <p className="muted" style={{ fontSize: ".88rem" }}>Bloqueie um dia inteiro ou só alguns horários. O que estiver bloqueado deixa de aparecer como livre na busca, na sua página e no calendário de agendamento.</p>
       <div className="seg" style={{ maxWidth: 420 }}>
         <label className={blTipo === "dia" ? "on" : ""}><input type="radio" name="bl-tipo" checked={blTipo === "dia"} onChange={() => setBlTipo("dia")} />Dia inteiro</label>
-        <label className={blTipo === "hora" ? "on" : ""}><input type="radio" name="bl-tipo" checked={blTipo === "hora"} onChange={() => setBlTipo("hora")} />Só alguns horários</label>
+        <label className={blTipo === "hora" ? "on" : ""}><input type="radio" name="bl-tipo" checked={blTipo === "hora"} onChange={() => setBlTipo("hora")} />Horários</label>
       </div>
       <div className="row blrow" style={{ maxWidth: 520 }}><input type="date" aria-label="Dia" min={today()} value={bl} onChange={(e) => setBl(e.target.value)} />
         {blTipo === "hora" && <><label className="row" style={{ gap: 6, flexWrap: "nowrap" }}>das<select aria-label="Das" value={blDe} onChange={(e) => setBlDe(e.target.value)}>{opt()}</select></label>
@@ -359,23 +367,20 @@ function IntervaloCard({ p }: { p: Fornecedor }) {
   const app = useApp();
   const mais = p.servicos.length ? p.servicos.reduce((a, b) => (b.duracao < a.duracao ? b : a)) : null;
   const passo = passoAgenda(p), auto = passoAuto(p), ehAuto = p.intervalo_auto !== false;
-  const [ed, setEd] = useState<{ online: boolean; auto: boolean; min: number } | null>(null);
+  const [ed, setEd] = useState<{ auto: boolean; min: number } | null>(null);
   const [env, setEnv] = useState(false);
   async function salvar() {
     if (!ed) return;
     if (!ed.auto && (ed.min < 5 || ed.min > 720)) { app.toast("Escolha um tempo entre 5 minutos e 12 horas."); return; }
     setEnv(true);
-    const campos: Partial<Fornecedor> = { agenda_online: ed.online, ...(ed.auto ? { intervalo_auto: true } : { intervalo_auto: false, intervalo: ed.min }) };
-    const ok = await salvarForn(app, p.id, campos, ed.online ? "Agendamento salvo. Os clientes podem agendar pelo site." : "Agendamento salvo. Os clientes vão ser levados para o seu WhatsApp.");
+    // todo agendamento é pelo site (a opção "Só pelo WhatsApp" saiu em 15/12)
+    const campos: Partial<Fornecedor> = { agenda_online: true, ...(ed.auto ? { intervalo_auto: true } : { intervalo_auto: false, intervalo: ed.min }) };
+    const ok = await salvarForn(app, p.id, campos, "Agendamento salvo.");
     setEnv(false); if (ok) setEd(null);
   }
   const ex = (x: number) => <>Ex.: com horários a cada {fmtDur(x)}, o cliente vê 08:00, {toHM(480 + x)}, {toHM(480 + 2 * x)}…</>;
   if (ed) { const h = Math.floor(ed.min / 60), m = ed.min % 60; return (
     <div className="card stack"><div className="secthead"><h3>Editar agendamento</h3></div>
-      <div className="opts">
-        <label className={ed.online ? "on" : ""}><input type="radio" name="ag-online" checked={ed.online} onChange={() => setEd({ ...ed, online: true })} /><span><b>Clientes agendam on-line</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>O cliente escolhe o dia e o horário pelo site.</span></span></label>
-        <label className={!ed.online ? "on" : ""}><input type="radio" name="ag-online" checked={!ed.online} onChange={() => setEd({ ...ed, online: false })} /><span><b>Só pelo WhatsApp</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>Quando o cliente tocar em agendar, ele vê um aviso e vai para a conversa com você no WhatsApp. Você continua marcando os horários na sua agenda.</span></span></label>
-      </div>
       <div className="field"><span>Mostrar horários a cada</span>
         <label className="row" style={{ gap: 6, flexWrap: "nowrap" }}><input type="radio" name="int-modo" checked={ed.auto} onChange={() => setEd({ ...ed, auto: true })} />Igual ao serviço mais rápido ({fmtDur(auto)}{mais ? `, ${mais.nome}` : ""})</label>
         <label className="row" style={{ gap: 6, flexWrap: "nowrap" }}><input type="radio" name="int-modo" checked={!ed.auto} onChange={() => setEd({ ...ed, auto: false })} />Escolher outro tempo</label>
@@ -386,9 +391,8 @@ function IntervaloCard({ p }: { p: Fornecedor }) {
       <div className="row"><button className="btn primary" onClick={salvar} disabled={env}>{env ? "Salvando…" : "Salvar"}</button><button className="btn" onClick={() => setEd(null)}>Cancelar</button></div></div>
   ); }
   return (
-    <div className="card stack"><div className="secthead"><h3>Agendamento</h3><button className="btn sm" onClick={() => setEd({ online: p.agenda_online, auto: ehAuto, min: ehAuto ? auto : passo })}>Editar</button></div>
-      <dl className="view"><dt>Como o cliente agenda</dt><dd>{p.agenda_online ? "On-line, pelo site" : "Só pelo WhatsApp"}</dd>
-        <dt>Horários a cada</dt><dd>{fmtDur(passo)}</dd></dl>
+    <div className="card stack"><div className="secthead"><h3>Agendamento</h3><button className="btn sm" onClick={() => setEd({ auto: ehAuto, min: ehAuto ? auto : passo })}>Editar</button></div>
+      <dl className="view"><dt>Horários a cada</dt><dd>{fmtDur(passo)}</dd></dl>
       <p className="muted" style={{ fontSize: ".82rem" }}>{ehAuto ? (mais ? <>Igual ao seu serviço mais rápido ({mais.nome}). </> : null) : <>Tempo escolhido por você. </>}{ex(passo)}</p></div>
   );
 }
@@ -400,26 +404,26 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
   const editarPag = (v: typeof d) => { setErroPag(""); setD(v); };
   async function salvarPag() {
     if (!d) return;
-    if (d.modo === "parcial" && !(d.pct >= 5 && d.pct <= 95)) { setErroPag("O sinal precisa ficar entre 5% e 95%."); return; }
     setErroPag("");
-    if (await salvarForn(app, p.id, { pag_modo: d.modo, pag_percentual: d.modo === "integral" ? 100 : d.modo === "parcial" ? d.pct : p.pag_percentual, pix: d.pix.trim() }, "Regra de pagamento salva.")) setD(null);
+    // 15/12: o cliente sempre paga antes, sinal de 50% ou o valor todo
+    if (await salvarForn(app, p.id, { pag_modo: d.modo, pag_percentual: d.modo === "integral" ? 100 : 50, pix: d.pix.trim() }, "Regra de pagamento salva.")) setD(null);
   }
   const o = (v: PagModo, t: string, sub: string) => <label className={d!.modo === v ? "on" : ""}><input type="radio" name="pg-modo" checked={d!.modo === v} onChange={() => editarPag({ ...d!, modo: v })} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{sub}</span></span></label>;
   return <>
     {d ? (
       <div className="card stack" style={{ maxWidth: 680 }}><h3>Editar confirmação e pagamento</h3>
-        <div className="opts">{o("nenhum", "Confirmar na hora", "A reserva é confirmada assim que o cliente agenda. O pagamento é feito no local.")}
-          {o("parcial", "Confirmar após sinal (pagamento parcial)", "O horário fica reservado e só é confirmado depois que o cliente paga uma parte do valor.")}
-          {o("integral", "Confirmar após pagamento integral", "O cliente paga o valor total para confirmar o horário.")}</div>
-        {d.modo === "parcial" && <label className="field" style={{ maxWidth: 220 }}><span>Percentual do sinal (%)</span><input type="number" min="5" max="95" step="5" value={d.pct} onChange={(e) => editarPag({ ...d, pct: Number(e.target.value) })} /></label>}
-        {d.modo !== "nenhum" && !p.recebe_pix && <p className="muted" style={{ fontSize: ".85rem" }}>Para cobrar antes por Pix ou cartão, ligue também sua conta Mercado Pago logo abaixo.</p>}
+        <div className="opts">{o("parcial", "Pagamento parcial (sinal de 50%)", "O cliente paga metade do valor para confirmar o horário. O restante é pago no local.")}
+          {o("integral", "Pagamento integral", "O cliente paga o valor total para confirmar o horário.")}</div>
+        <p className="muted" style={{ fontSize: ".85rem" }}>Todo agendamento feito pelo cliente é confirmado com pagamento. Só você pode agendar um cliente sem pagamento.</p>
+        {!p.recebe_pix && <p className="muted" style={{ fontSize: ".85rem" }}>Para receber por Pix ou cartão, ligue também sua conta Mercado Pago logo abaixo.</p>}
         {erroPag && <div className="errbox" role="alert">{erroPag}</div>}
         <div className="row"><button className="btn primary" onClick={salvarPag}>Salvar</button><button className="btn" onClick={() => editarPag(null)}>Cancelar</button></div>
       </div>
     ) : (
-      <div className="card stack" style={{ maxWidth: 680 }}><div className="secthead"><h3>Confirmação e pagamento</h3><button className="btn sm" onClick={() => setD({ modo: p.pag_modo, pct: p.pag_percentual === 100 ? 30 : p.pag_percentual, pix: p.pix })}>Editar</button></div><Lock />
+      <div className="card stack" style={{ maxWidth: 680 }}><div className="secthead"><h3>Confirmação e pagamento</h3><button className="btn sm" onClick={() => setD({ modo: p.pag_modo === "integral" ? "integral" : "parcial", pct: 50, pix: p.pix })}>Editar</button></div><Lock />
         <dl className="view"><dt>Regra</dt><dd>{pagTexto(p)}</dd></dl>
-        {p.pag_modo !== "nenhum" && <p className="muted" style={{ fontSize: ".85rem" }}>Enquanto o pagamento não é feito, o horário fica reservado e aparece como &quot;Aguardando pagamento&quot;. Você também pode confirmar manualmente um pagamento recebido por fora.</p>}
+        {!p.recebe_pix && <div className="errbox" role="alert">Seus clientes ainda não conseguem agendar pelo site: ligue sua conta Mercado Pago logo abaixo para receber o pagamento. Enquanto isso, eles veem o botão do seu WhatsApp. Você continua podendo agendar clientes.</div>}
+        {<p className="muted" style={{ fontSize: ".85rem" }}>Enquanto o pagamento não é feito, o horário fica reservado e aparece como &quot;Aguardando pagamento&quot;. Você também pode confirmar manualmente um pagamento recebido por fora.</p>}
       </div>
     )}
     <ContaRecebimento p={p} />
@@ -585,7 +589,7 @@ function FotoCapa({ p }: { p: Fornecedor }) {
 
 function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
   const app = useApp(); const cidades = useCidades();
-  const [d, setD] = useState<null | { nome: string; cats: string[]; tel: string; uf: string; cidade: string; end: string; maps: string; desc: string }>(null);
+  const [d, setD] = useState<null | { nome: string; cats: string[]; tel: string; uf: string; cidade: string; end: string; maps: string; desc: string; vLocal: boolean; vContato: boolean }>(null);
   const [geo, setGeo] = useState<{ lat: number; lng: number } | null>(null);
   const [msgLocal, setMsgLocal] = useState("");
   const set = (k: keyof NonNullable<typeof d>) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setD({ ...d!, [k]: e.target.value });
@@ -605,7 +609,7 @@ function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
     if (!x.cidade) { app.toast("Escolha a cidade."); return; }
     if (!x.cats.length) { app.toast("Marque pelo menos um tipo de serviço."); return; }
     const g = geo || (ml !== p.maps_link ? lerLinkMaps(ml, cidades).geo || null : p.geo_lat != null ? { lat: p.geo_lat, lng: p.geo_lng! } : null);
-    if (await salvarForn(app, p.id, { nome, categoria: x.cats[0], categorias: x.cats, telefone: x.tel, uf: x.uf, cidade: x.cidade, endereco: x.end, descricao: x.desc, maps_link: ml, geo_lat: g?.lat ?? null, geo_lng: g?.lng ?? null }, "Perfil salvo.")) { setD(null); setGeo(null); setMsgLocal(""); }
+    if (await salvarForn(app, p.id, { nome, categoria: x.cats[0], categorias: x.cats, telefone: x.tel, uf: x.uf, cidade: x.cidade, endereco: x.end, descricao: x.desc, maps_link: ml, geo_lat: g?.lat ?? null, geo_lng: g?.lng ?? null, mostrar_local: x.vLocal, mostrar_contato: x.vContato }, "Perfil salvo.")) { setD(null); setGeo(null); setMsgLocal(""); }
   }
 
   const main = d ? (
@@ -625,15 +629,19 @@ function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
         {msgLocal ? <p style={{ fontSize: ".84rem", color: "var(--ok)" }}>{msgLocal}</p> : p.geo_lat != null && <p className="muted" style={{ fontSize: ".84rem" }}>Ponto no mapa salvo: {p.geo_lat.toFixed(5)}, {p.geo_lng!.toFixed(5)}.</p>}
       </div>
       <label className="field"><span>Descrição</span><textarea value={d.desc} onChange={set("desc")} /></label>
+      <div className="field"><span>O que aparece na sua página</span>
+        <label className="row" style={{ gap: 6, flexWrap: "nowrap", fontSize: ".9rem" }}><input type="checkbox" checked={d.vLocal} onChange={(e) => setD({ ...d, vLocal: e.target.checked })} />Mostrar o local (endereço e botão Como chegar)</label>
+        <label className="row" style={{ gap: 6, flexWrap: "nowrap", fontSize: ".9rem" }}><input type="checkbox" checked={d.vContato} onChange={(e) => setD({ ...d, vContato: e.target.checked })} />Mostrar o contato (telefone e WhatsApp)</label></div>
       <div className="row"><button className="btn primary" onClick={salvar}>Salvar</button><button className="btn" onClick={() => { setD(null); setGeo(null); setMsgLocal(""); }}>Cancelar</button></div>
     </div>
   ) : (
-    <div className="card stack"><div className="secthead"><h3>Perfil do negócio</h3><div className="row"><button className="btn sm" onClick={() => setD({ nome: p.nome, cats: p.categorias, tel: p.telefone, uf: p.uf, cidade: p.cidade, end: p.endereco, maps: p.maps_link, desc: p.descricao })}>Editar</button></div></div><Lock />
+    <div className="card stack"><div className="secthead"><h3>Perfil do negócio</h3><div className="row"><button className="btn sm" onClick={() => setD({ nome: p.nome, cats: p.categorias, tel: p.telefone, uf: p.uf, cidade: p.cidade, end: p.endereco, maps: p.maps_link, desc: p.descricao, vLocal: p.mostrar_local, vContato: p.mostrar_contato })}>Editar</button></div></div><Lock />
       <dl className="view"><dt>Nome</dt><dd>{p.nome}</dd><dt>Tipos de serviço</dt><dd>{p.categorias.join(", ")}</dd><dt>Telefone</dt><dd><span className="row" style={{ gap: 8 }}>{p.telefone}<WaBtn tel={p.telefone} /></span></dd>
         <dt>Cidade</dt><dd>{p.cidade}/{p.uf}</dd>
         {p.endereco && <><dt>Endereço</dt><dd>{p.endereco}</dd></>}
         {(p.endereco || p.maps_link) && <><dt>Google Maps</dt><dd>{p.maps_link ? <a href={p.maps_link} target="_blank" rel="noopener">Local marcado no mapa</a> : <span className="muted">Usando o endereço. Edite para colar o link do seu local.</span>}</dd></>}
-        <dt>Descrição</dt><dd style={{ fontWeight: 400 }}>{p.descricao}</dd></dl>
+        <dt>Descrição</dt><dd style={{ fontWeight: 400 }}>{p.descricao}</dd>
+        <dt>Na sua página</dt><dd>Local {p.mostrar_local ? "visível" : "escondido"} · Contato {p.mostrar_contato ? "visível" : "escondido"}</dd></dl>
     </div>
   );
   return <div className="split" style={{ alignItems: "start" }}><div className="stack">{main}<FotoPerfil p={p} /><FotoCapa p={p} /></div><div className="stack"><Valores rs={rs} /><GoogleAgendaCard /><TemaCard tema={app.tema} setTema={app.setTema} /></div></div>;

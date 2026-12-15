@@ -4,16 +4,17 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/components/App";
-import { Avatar, CalendarioMes, Carregando, Ico, WaBtn } from "@/components/ui";
+import { Avatar, Barra, CalendarioMes, Carregando, Ico, WaBtn } from "@/components/ui";
+import { Ticket } from "@/components/Ticket";
 import { CALPLUS, PIN, WALOGO } from "@/components/icones";
-import { fornecedorPorSlug, ocupados as buscarOcupados } from "@/lib/dados";
+import { fornecedorPorSlug, minhasAvaliacoes, ocupados as buscarOcupados } from "@/lib/dados";
 import { addDays, fmtDate, iso, today } from "@/lib/datas";
 import { durTxt, msgErro, precoTxt } from "@/lib/formato";
-import { coverStyle, isOpen, mapsUrl, nextFree, pagTexto, remTexto, servicoMaisCurto, slots } from "@/lib/regras";
+import { aceitaOnline, coverStyle, isOpen, mapsUrl, nextFree, pagTexto, remTexto, servicoMaisCurto, slots } from "@/lib/regras";
 import { DIAS_LONG, ORDEM } from "@/lib/constantes";
 import { MARCA } from "@/config/marca";
 import { ABAS_GESTAO, AbaGestao } from "@/components/painel/Abas";
-import type { Fornecedor, Ocupado } from "@/lib/tipos";
+import type { Avaliacao, Fornecedor, Ocupado, Reserva } from "@/lib/tipos";
 import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 import { CartaoAvaliacoes, Estrelas } from "@/components/Estrelas";
 import { CompartilharLink } from "@/components/CompartilharLink";
@@ -36,6 +37,9 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
 
   /** marcou "Sou cliente" nesta página */
   const [souCli, setSouCli] = useState(false); const [envCli, setEnvCli] = useState(false);
+  /** agendamentos da pessoa com este profissional (histórico) e as avaliações que ela deu */
+  const [hist, setHist] = useState<Reserva[]>([]);
+  const [avs, setAvs] = useState<Record<string, Avaliacao>>({});
 
   useEffect(() => {
     (async () => {
@@ -56,13 +60,17 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
   useEffect(() => {
     if (!p || !app.uid) return;
     (async () => {
-      const { count } = await supa().from("reservas").select("id", { count: "exact", head: true }).eq("fornecedor_id", p.id).eq("cliente_id", app.uid!);
+      const { data: minhas } = await supa().from("reservas").select("*").eq("fornecedor_id", p.id).eq("cliente_id", app.uid!).order("data", { ascending: false }).order("hora", { ascending: false });
+      const lista = ((minhas || []) as Reserva[]).map((r) => ({ ...r, itens: r.itens || [], preco: Number(r.preco), exigido: Number(r.exigido), pago: Number(r.pago) }));
+      const count = lista.length;
+      setHist(lista);
+      if (count) minhasAvaliacoes(app.uid!).then(setAvs);
 
       const { data: v } = await supa().from("vinculos").select("ativo").eq("fornecedor_id", p.id).eq("cliente_id", app.uid!).maybeSingle();
       // quem já agendou conta como cliente, a não ser que tenha desmarcado
       setSouCli(v ? !!v.ativo : !!count);
     })();
-  }, [p, app.uid]);
+  }, [p, app.uid, app.versao]);
 
   if (p === undefined) return <Carregando />;
   if (p === null) return <div className="empty">Profissional não encontrado. <Link href="/">Voltar à busca</Link></div>;
@@ -98,6 +106,9 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
   const irAba = (k: string) => router.replace(`/f/${p.slug}${k ? "?aba=" + k : ""}`, { scroll: false });
   const irServicos = () => router.push(`/f/${p.slug}?aba=servicos&novo=1`);
   const temMapa = p.geo_lat != null || !!p.maps_link;
+  /** o profissional pode esconder o local e o contato da página (ele mesmo sempre vê) */
+  const verLocal = dono || p.mostrar_local, verContato = dono || p.mostrar_contato;
+  const online = aceitaOnline(p);
   const abaGestao = mine && ABAS_GESTAO.some(([k]) => k === aba) ? aba : "";
   const abas = mine && (
     <div className="tabs">{[["", "Minha página"] as [string, string], ...ABAS_GESTAO].map(([k, t]) =>
@@ -114,7 +125,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
   return (
     <>
       {mine ? abas : <Link href="/" className="muted" style={{ fontSize: ".9rem" }}>← Voltar à busca</Link>}
-      {!logado && !semServ && p.agenda_online && <div className="aviso-visitante"><b>Agende online com {p.nome}.</b> Escolha o serviço e um horário livre. Para confirmar, é só entrar com sua conta Google, grátis.</div>}
+      {!logado && !semServ && online && <div className="aviso-visitante"><b>Agende online com {p.nome}.</b> Escolha o serviço e um horário livre. Para confirmar, é só entrar com sua conta Google, grátis.</div>}
       <div className="cover" style={coverStyle(p)} role="img" aria-label={`Capa de ${p.nome}`} />
       <div className="profile">
         <div className="stack">
@@ -128,18 +139,23 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
             <p>{p.descricao}</p>
             <div className="stack" style={{ gap: 4, fontSize: ".92rem" }}>
               {logado
-                ? <>{p.endereco && <span><b>Local:</b> {p.endereco} · {p.cidade}/{p.uf}</span>}
-                  <span className="row" style={{ gap: 8 }}><span><b>Telefone:</b> {p.telefone}</span><WaBtn tel={p.telefone} msg={`Olá! Vi seu perfil no ${MARCA.nome} e gostaria de mais informações.`} /></span></>
-                : <>{p.tem_endereco && <span><b>Local:</b> {p.cidade}/{p.uf}</span>}
-                  <span className="row" style={{ gap: 8 }}><span><b>Telefone:</b> <span className="tapado">(••) • ••••-••••</span></span>
-                    <button className="btn sm wa" onClick={pedirConta}><Ico svg={WALOGO} />WhatsApp</button></span>
-                  <span className="muted" style={{ fontSize: ".82rem" }}>Entre na sua conta para ver o telefone{p.tem_endereco ? " e o endereço" : ""}.</span></>}
+                ? <>{verLocal && p.endereco && <span><b>Local:</b> {p.endereco} · {p.cidade}/{p.uf}</span>}
+                  {verContato && <span className="row" style={{ gap: 8 }}><span><b>Telefone:</b> {p.telefone}</span><WaBtn tel={p.telefone} msg={`Olá! Vi seu perfil no ${MARCA.nome} e gostaria de mais informações.`} /></span>}
+                  {mine && (!p.mostrar_local || !p.mostrar_contato) && <span className="muted" style={{ fontSize: ".82rem" }}>Escondido para os clientes: {[!p.mostrar_local && "local", !p.mostrar_contato && "contato"].filter(Boolean).join(" e ")}. Mude em Perfil e Google.</span>}</>
+                : <>{verLocal && p.tem_endereco && <span><b>Local:</b> {p.cidade}/{p.uf}</span>}
+                  {verContato && <span className="row" style={{ gap: 8 }}><span><b>Telefone:</b> <span className="tapado">(••) • ••••-••••</span></span>
+                    <button className="btn sm wa" onClick={pedirConta}><Ico svg={WALOGO} />WhatsApp</button></span>}
+                  {(verContato || (verLocal && p.tem_endereco)) && <span className="muted" style={{ fontSize: ".82rem" }}>Entre na sua conta para ver {[verContato && "o telefone", verLocal && p.tem_endereco && "o endereço"].filter(Boolean).join(" e ")}.</span>}</>}
             </div>
             <div className="row">
               {!semServ && !semAgendar && <button className="btn primary" onClick={() => app.agendar({ fornecedorId: p.id })}><Ico svg={CALPLUS} />{mine ? "Agendar cliente" : "Agendar"}</button>}
-              {temMapa && logado && <a className="btn" href={mapsUrl(p)} target="_blank" rel="noopener"><Ico svg={PIN} />Como chegar</a>}
+              {temMapa && logado && verLocal && <a className="btn" href={mapsUrl(p)} target="_blank" rel="noopener"><Ico svg={PIN} />Como chegar</a>}
             </div>
           </div>
+
+          {!dono && hist.length > 0 && <Barra titulo={`Meu histórico com ${p.nome}`} qtd={hist.length}>
+            {hist.map((b) => <Ticket key={b.id} b={b} ctx="cliente" f={p} av={avs[b.id] || null}
+              onAvaliou={(a) => setAvs((x) => { const n = { ...x }; if (a) n[b.id] = a as Avaliacao; else delete n[b.id]; return n; })} />)}</Barra>}
 
           <div className="card stack">
             <div className="secthead"><h2>Portfólio</h2>{mine && <Link className="btn sm" href={`/f/${p.slug}?aba=fotos`}>Gerenciar fotos</Link>}</div>
@@ -155,7 +171,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
           <div className="card"><h2 style={{ marginBottom: 8 }}>Serviços e preços</h2>
             {semServ ? <p className="muted">{mine ? "Você ainda não cadastrou serviços." : "Nenhum serviço cadastrado ainda."}</p> : (
               <div className="svclist">{p.servicos.map((sv) => {
-                const op = openSvc.has(sv.id); const comb = sv.a_combinar || sv.dur_a_combinar;
+                const op = openSvc.has(sv.id); const comb = sv.a_combinar;
                 return (
                   <div key={sv.id} className={`svcbar ${op ? "open" : ""}`}>
                     <div className="svchead">
@@ -168,7 +184,7 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
                         : <button className="btn sm primary" onClick={() => app.agendar({ fornecedorId: p.id, servicoId: sv.id })}>Agendar</button>}
                     </div>
                     {op && <div className="svcdet">{sv.descricao && <span className="svcd">{sv.descricao}</span>}<span><b>Duração:</b> {durTxt(sv)}</span>
-                      {comb ? <span><b>Confirmação:</b> pelo profissional, depois de combinar pelo WhatsApp</span> : PAGAMENTOS_ATIVOS && p.pag_modo === "nenhum" && <span><b>Pagamento:</b> no local, confirmação na hora</span>}
+                      {comb ? <span><b>Confirmação:</b> pelo profissional, depois de combinar pelo WhatsApp</span> : PAGAMENTOS_ATIVOS && online && <span><b>Pagamento:</b> {pagTexto(p).replace("Confirmação", "confirmação")}</span>}
                       <span><b>Remarcação:</b> {p.rem_permite ? `até ${p.rem_horas}h antes` : "não permitida pelo app"}</span></div>}
                   </div>
                 );
@@ -184,8 +200,8 @@ export function PaginaFornecedor({ slug }: { slug: string }) {
           {semAgendar ? (
             <div className="card stack"><h3>Esta é a sua página</h3><p className="muted">Você está usando o app como cliente, então não aparece a opção de agendar aqui. Para agendar clientes, toque em <b>Usar como profissional</b> no topo.</p></div>
           ) : <>
-          {!mine && !p.agenda_online ? (
-            <div className="card stack"><h3>Agendamento</h3><p className="muted">Este profissional marca os horários pelo WhatsApp. Toque no botão para conversar e combinar o seu.</p>
+          {!mine && !online ? (
+            <div className="card stack"><h3>Agendamento</h3><p className="muted">Este profissional ainda não ativou o pagamento on-line. Por enquanto, os horários são combinados pelo WhatsApp.</p>
               {logado ? <WaBtn tel={p.telefone} msg={`Olá! Vi seu perfil no ${MARCA.nome} e gostaria de agendar um horário.`} /> : <button className="btn sm wa" onClick={pedirConta}><Ico svg={WALOGO} />WhatsApp</button>}</div>
           ) : semServ ? (
             <div className="card stack"><h3>Agenda</h3><p className="muted">{mine ? "Cadastre seu primeiro serviço para começar a receber agendamentos." : "Este profissional ainda não cadastrou serviços para agendamento."}</p>

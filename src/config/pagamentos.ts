@@ -10,3 +10,10 @@
  * As regras de cada profissional (sinal, integral, chave Pix) continuam guardadas no banco.
  */
 export const PAGAMENTOS_ATIVOS = process.env.NEXT_PUBLIC_PAGAMENTOS_ATIVOS !== "0";
+
+/**
+ * 15/12/2026: o cliente só agenda pagando antes (sinal de 50% ou integral); só o profissional agenda sem pagamento.
+ * true: quem ainda não ligou o Mercado Pago não recebe agendamento do cliente pelo site (aparece o WhatsApp).
+ * false: até ligar o Mercado Pago, o cliente agenda e paga no local.
+ */
+export const EXIGE_PAGAMENTO_ONLINE = true;

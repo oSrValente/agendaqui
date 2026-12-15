@@ -161,3 +161,11 @@ export function Carregando({ texto = "Carregando…" }: { texto?: string }) {
 }
 
 export const fmtDiaCurto = (ds: string) => { const d = parse(ds); return `${DIAS[d.getDay()]} ${d.getDate()} ${MESES[d.getMonth()]}`; };
+
+/** barra que abre e fecha (vem fechada) */
+export function Barra({ titulo, qtd, children, style }: { titulo: string; qtd?: number; children: ReactNode; style?: CSSProperties }) {
+  return <details className="card hbar" style={style}>
+    <summary><span>{titulo}{qtd != null && <span className="qt">({qtd})</span>}</span><svg className="chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></summary>
+    <div className="hbody">{children}</div>
+  </details>;
+}

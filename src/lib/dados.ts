@@ -5,7 +5,7 @@ import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 
 const SEL_FORN = "*, servicos(*), portfolio(*)";
 /** quem não entrou na conta não pode ler telefone, endereço, mapa e Pix (o banco recusa) */
-const SEL_PUBLICO = "id, dono_id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, bloqueios, bloqueios_h, agenda_online, tem_endereco, pag_modo, pag_percentual, recebe_pix, rem_permite, rem_horas, port_cats, nota_media, nota_qtd, intervalo, intervalo_auto, dur_min, servicos(*), portfolio(*)";
+const SEL_PUBLICO = "id, dono_id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, bloqueios, bloqueios_h, agenda_online, tem_endereco, mostrar_local, mostrar_contato, pag_modo, pag_percentual, recebe_pix, rem_permite, rem_horas, port_cats, nota_media, nota_qtd, intervalo, intervalo_auto, dur_min, servicos(*), portfolio(*)";
 async function sel() { const { data } = await supa().auth.getSession(); return data.session ? SEL_FORN : SEL_PUBLICO; }
 
 function arrumar(f: Fornecedor): Fornecedor {
@@ -16,6 +16,7 @@ function arrumar(f: Fornecedor): Fornecedor {
   f.agenda_online = f.agenda_online !== false;
   f.recebe_pix = !!f.recebe_pix;
   f.tem_endereco = f.tem_endereco ?? !!f.endereco;
+  f.mostrar_local = f.mostrar_local !== false; f.mostrar_contato = f.mostrar_contato !== false;
   f.port_cats = f.port_cats || [];
   f.categorias = f.categorias?.length ? f.categorias : [f.categoria];
   f.telefone = f.telefone || ""; f.endereco = f.endereco || ""; f.maps_link = f.maps_link || ""; f.pix = f.pix || "";

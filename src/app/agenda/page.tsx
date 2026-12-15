@@ -77,7 +77,7 @@ function AgendaCliente() {
     <>
       <div className="row" style={{ justifyContent: "space-between", marginBottom: 18, alignItems: "flex-end" }}>
         <div><div className="label">{asProv ? "Sua conta de cliente" : "Área do cliente"}</div>
-          <div className="row" style={{ marginTop: 4, flexWrap: "nowrap" }}><Avatar id={c.id} nome={c.nome} foto={c.foto || app.fornecedor?.foto} size={52} round />
+          <div className="row" style={{ marginTop: 4, flexWrap: "nowrap" }}><Avatar id={c.id} nome={c.nome} foto={c.foto} size={52} round />
             <div><h1>Olá, {c.nome.split(" ")[0]}</h1>{c.profissao && <div className="muted">{c.profissao}</div>}
               {minhaNota && <div title="Média das notas que os profissionais deram a você. Ninguém vê quem avaliou." style={{ marginTop: 2 }}><span className="muted" style={{ fontSize: ".82rem" }}>Sua nota como cliente </span><Estrelas media={minhaNota.media} qtd={minhaNota.qtd} size={13} /></div>}</div></div>
           {asProv && <p className="muted" style={{ marginTop: 4 }}>Aqui ficam os horários que você marcou com outros profissionais.</p>}

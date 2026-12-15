@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useApp } from "@/components/App";
 import { Estrelas } from "@/components/Estrelas";
-import { Avatar, Carregando, GoogleAgendaCard, Ico, Lock, TemaCard, WaBtn } from "@/components/ui";
+import { Avatar, Barra, Carregando, GoogleAgendaCard, Ico, Lock, TemaCard, WaBtn } from "@/components/ui";
 import { GLOGO } from "@/components/icones";
 import { MARCA } from "@/config/marca";
 import { useRecorte } from "@/components/Recorte";
@@ -43,7 +43,7 @@ export function AbaGestao({ p, aba, novo }: { p: Fornecedor; aba: string; novo: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.id, app.versao]);
   if (aba === "servicos") return <AbaServicos p={p} novo={novo} />;
-  if (aba === "pagamento" && PAGAMENTOS_ATIVOS) return <AbaPagamento p={p} />;
+  if (aba === "pagamento" && PAGAMENTOS_ATIVOS) return <div className="stack"><AbaPagamento p={p} /></div>;
   if (aba === "fotos") return <AbaFotos p={p} />;
   if (!rs) return <Carregando />;
   if (aba === "perfil") return <AbaPerfil p={p} rs={rs} />;
@@ -542,7 +542,7 @@ function Valores({ rs }: { rs: Reserva[] }) {
   const recebido = soma(feitos) + futuros.filter((b) => b.data.slice(0, 7) === mes).reduce((s, b) => s + Number(b.pago), 0);
   const aReceber = futuros.reduce((s, b) => s + Math.max(0, Number(b.preco) - Number(b.pago)), 0);
   const v = (n: number, l: Reserva[]) => <>{brl(n)}{comb(l) && <span className="muted" style={{ fontWeight: 400 }}> + a combinar</span>}</>;
-  return <div className="card stack"><h3>Valores</h3>
+  return <Barra titulo="Caixa" aberta>
     <dl className="view">
       <dt>Acumulado no mês</dt><dd className="price">{v(soma(doMes), doMes)}</dd>
       <dt>Últimos 7 dias</dt><dd className="price">{v(soma(sete), sete)}</dd>
@@ -550,7 +550,7 @@ function Valores({ rs }: { rs: Reserva[] }) {
       <dt>Recebidos no mês</dt><dd className="price">{v(recebido, feitos)}</dd>
       <dt>A receber</dt><dd className="price">{v(aReceber, futuros)}</dd>
     </dl>
-    <p className="muted" style={{ fontSize: ".8rem" }}>Contam só os agendamentos confirmados. Recebidos são os atendimentos já feitos no mês mais o que foi pago adiantado. A receber é o que falta dos próximos agendamentos.</p></div>;
+    <p className="muted" style={{ fontSize: ".8rem", margin: 0 }}>Contam só os agendamentos confirmados. Recebidos são os atendimentos já feitos no mês mais o que foi pago adiantado. A receber é o que falta dos próximos agendamentos.</p></Barra>;
 }
 
 /** foto de perfil do negócio (fica na aba Perfil) */
@@ -564,10 +564,10 @@ function FotoPerfil({ p }: { p: Fornecedor }) {
     catch (e) { app.toast(e instanceof Error && e.message === "imagem" ? "Não consegui abrir essa imagem. Tente um arquivo JPG ou PNG." : msgErro(e)); } finally { setEnv(false); }
   }
   async function remover() { const antiga = p.foto; if (await salvarForn(app, p.id, { foto: "" }, "Foto removida.") && antiga) apagarFoto(antiga); }
-  return <div className="card stack">{recorte}<h3>Foto de perfil</h3><div className="row"><Avatar id={p.id} nome={p.nome} foto={p.foto} size={96} />
+  return <div className="stack" style={{ gap: 8, borderBottom: "1px solid var(--line)", paddingBottom: 12 }}>{recorte}<b>Foto de perfil</b><div className="row"><Avatar id={p.id} nome={p.nome} foto={p.foto} size={96} />
     <div className="stack" style={{ gap: 6 }}><label className={"btn" + (env ? " disabled" : "")}>{env ? "Enviando…" : p.foto ? "Trocar foto" : "Adicionar foto"}<input type="file" accept="image/*" hidden onChange={(e) => { trocar(e.target.files); e.target.value = ""; }} /></label>
       {p.foto && <button className="btn sm danger" onClick={remover}>Remover</button>}</div></div>
-    <p className="muted" style={{ fontSize: ".82rem" }}>Use uma foto sua ou o logotipo do negócio. Ela também aparece no seu perfil de cliente.</p></div>;
+    <p className="muted" style={{ fontSize: ".82rem", margin: 0 }}>Use uma foto sua ou o logotipo do negócio. Ela aparece só no seu perfil de profissional; o perfil de cliente tem foto própria.</p></div>;
 }
 
 /** foto de capa do negócio (fica na aba Perfil) */
@@ -581,10 +581,10 @@ function FotoCapa({ p }: { p: Fornecedor }) {
     catch (e) { app.toast(e instanceof Error && e.message === "imagem" ? "Não consegui abrir essa imagem. Tente um arquivo JPG ou PNG." : msgErro(e)); } finally { setEnv(false); }
   }
   async function remover() { const antiga = p.capa; if (await salvarForn(app, p.id, { capa: "" }, "Capa removida.") && antiga) apagarFoto(antiga); }
-  return <div className="card stack">{recorte}<h3>Foto de capa</h3><div className="cover" style={{ ...coverStyle(p), height: 110, margin: 0 }} />
+  return <div className="stack" style={{ gap: 8, borderBottom: "1px solid var(--line)", paddingBottom: 12 }}>{recorte}<b>Foto de capa</b><div className="cover" style={{ ...coverStyle(p), height: 110, margin: 0 }} />
     <div className="row"><label className={"btn" + (env ? " disabled" : "")}>{env ? "Enviando…" : p.capa ? "Trocar capa" : "Adicionar capa"}<input type="file" accept="image/*" hidden onChange={(e) => { trocar(e.target.files); e.target.value = ""; }} /></label>
       {p.capa && <button className="btn sm danger" onClick={remover}>Remover</button>}</div>
-    <p className="muted" style={{ fontSize: ".82rem" }}>Aparece no topo da sua página e na busca. Uma imagem larga do seu espaço funciona melhor.</p></div>;
+    <p className="muted" style={{ fontSize: ".82rem", margin: 0 }}>Aparece no topo da sua página e na busca. Uma imagem larga do seu espaço funciona melhor.</p></div>;
 }
 
 function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
@@ -614,6 +614,8 @@ function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
 
   const main = d ? (
     <div className="card stack"><h3>Editar perfil</h3>
+      <FotoPerfil p={p} />
+      <FotoCapa p={p} />
       <label className="field"><span>Nome do negócio</span><input value={d.nome} onChange={set("nome")} /></label>
       <div className="field"><span>Tipos de serviço (pode marcar mais de um; o primeiro marcado é o principal)</span>
         <div className="catpick">{[...d.cats, ...CATS.filter((c) => !d.cats.includes(c))].map((c) => { const on = d.cats.includes(c); return (
@@ -644,5 +646,5 @@ function AbaPerfil({ p, rs }: { p: Fornecedor; rs: Reserva[] }) {
         <dt>Na sua página</dt><dd>Local {p.mostrar_local ? "visível" : "escondido"} · Contato {p.mostrar_contato ? "visível" : "escondido"}</dd></dl>
     </div>
   );
-  return <div className="split" style={{ alignItems: "start" }}><div className="stack">{main}<ContaRecebimento p={p} aba="perfil" /><FotoPerfil p={p} /><FotoCapa p={p} /></div><div className="stack"><Valores rs={rs} /><GoogleAgendaCard /><TemaCard tema={app.tema} setTema={app.setTema} /></div></div>;
+  return <div className="split" style={{ alignItems: "start" }}><div className="stack">{main}<Valores rs={rs} /><ContaRecebimento p={p} aba="perfil" /></div><div className="stack"><GoogleAgendaCard /><TemaCard tema={app.tema} setTema={app.setTema} /></div></div>;
 }

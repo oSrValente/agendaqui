@@ -12,7 +12,7 @@ export function Cabecalho() {
   const router = useRouter();
   const links: [string, React.ReactNode][] = [];
   if (app.uid && app.perfil) {
-    if (app.modoCliente) links.push(["/agenda", "Agenda"], ["/perfil", <><Avatar id={app.perfil.id} nome={app.perfil.nome} foto={app.perfil.foto || app.fornecedor?.foto} size={22} round />{app.perfil.nome.split(" ")[0]}</>], ["/", "Buscar"]);
+    if (app.modoCliente) links.push(["/agenda", "Agenda"], ["/perfil", <><Avatar id={app.perfil.id} nome={app.perfil.nome} foto={app.perfil.foto} size={22} round />{app.perfil.nome.split(" ")[0]}</>], ["/", "Buscar"]);
     else if (app.fornecedor) links.push(["/painel", "Agenda"], [`/f/${app.fornecedor.slug}`, <><Avatar id={app.fornecedor.id} nome={app.fornecedor.nome} foto={app.fornecedor.foto} size={22} />{app.fornecedor.nome}</>], ["/", "Buscar"]);
   } else links.push(["/", "Buscar"]);
   const inicio = app.uid && app.perfil ? (app.modoCliente ? "/agenda" : "/painel") : "/";

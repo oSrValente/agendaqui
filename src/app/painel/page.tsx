@@ -4,11 +4,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/components/App";
 import { Protegido } from "@/components/Protegido";
 import { Ticket } from "@/components/Ticket";
-import { Avatar, Carregando, Semana, type EstadoSemana } from "@/components/ui";
+import { Avatar, Barra, Carregando, Semana, type EstadoSemana } from "@/components/ui";
 import { notasClientes, notasDadas, perfisPorIds, reservasDoFornecedor } from "@/lib/dados";
 import { addDays, fmtDate, today } from "@/lib/datas";
 import { brl, msgErro } from "@/lib/formato";
-import { isOpen, isPast, vivo } from "@/lib/regras";
+import { isOpen, isPast, statusReal, vivo } from "@/lib/regras";
 import type { Fornecedor, Perfil, Reserva, AvaliacaoCliente } from "@/lib/tipos";
 import { CompartilharLink } from "@/components/CompartilharLink";
 
@@ -85,12 +85,15 @@ function AbaReservas({ p, rs, clis, sel, limpar }: { p: Fornecedor; rs: Reserva[
   }
   const next = rs.filter((b) => vivo(b) && !isPast(b));
   const groups: Record<string, Reserva[]> = {}; next.forEach((b) => (groups[b.data] = groups[b.data] || []).push(b));
-  const past = rs.filter((b) => !vivo(b) || isPast(b)).reverse().slice(0, 10);
+  const past = rs.filter((b) => !vivo(b) || isPast(b)).reverse();
+  const cancelados = past.filter((b) => ["cancelada", "expirada"].includes(statusReal(b)));
+  const feitos = past.filter((b) => !cancelados.includes(b));
   return <div className="stack" style={{ gap: 0 }}>
     <div className="row" style={{ justifyContent: "space-between", marginBottom: 12 }}><h2>Próximas reservas</h2><button className="btn primary" onClick={() => app.agendar({ fornecedorId: p.id })}>+ Nova reserva</button></div>
     {Object.keys(groups).length ? Object.entries(groups).map(([d, bs]) => <div key={d} className="stack" style={{ marginBottom: 16 }}><div className="label">{d === today() ? "Hoje" : fmtDate(d)} · {bs.length} {bs.length === 1 ? "reserva" : "reservas"}</div>{bs.map(tk)}</div>)
       : <div className="empty">Nenhuma reserva futura ainda.</div>}
-    {past.length > 0 && <><h2 style={{ margin: "20px 0 12px" }}>Anteriores e canceladas</h2><div className="stack">{past.map(tk)}</div></>}
+    {feitos.length > 0 && <Barra titulo="Histórico" qtd={feitos.length} style={{ marginTop: 20 }}>{feitos.map(tk)}</Barra>}
+    {cancelados.length > 0 && <Barra titulo="Cancelados" qtd={cancelados.length} style={{ marginTop: 12 }}>{cancelados.map(tk)}</Barra>}
   </div>;
 }
 

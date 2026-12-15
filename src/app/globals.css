@@ -557,3 +557,6 @@ a.pcover{display:block;cursor:pointer}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .logo .lg-agend{fill:#ffffff}:root:not([data-theme="light"]) .logo .lg-argola{fill:#eaeef3}}
 .assinatura{font-family:var(--f-display);font-weight:800;color:var(--ink);margin-right:4px}
 .chip.sol,.selo-sol{background:var(--sol);color:var(--sol-ink)}
+/* barras que abrem e fecham (Histórico / Cancelados) */
+.hbar .hbody{padding:0 12px 12px;display:flex;flex-direction:column;gap:12px}
+.hbar summary .qt{font-family:var(--f-body, inherit);font-weight:500;font-size:.85rem;color:var(--muted);margin-left:6px}

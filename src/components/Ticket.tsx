@@ -8,7 +8,7 @@ import { rpc } from "@/lib/dados";
 import { addDays, fmtDate, hhmm, msAte, today, toHM, toMin } from "@/lib/datas";
 import { brl, digits, msgErro, precoTxt, waUrl } from "@/lib/formato";
 import { MARCA } from "@/config/marca";
-import { isPast, mapsUrl, podeRemarcar, statusReal, vivo } from "@/lib/regras";
+import { aCombinar, isPast, mapsUrl, podeRemarcar, statusReal, vivo } from "@/lib/regras";
 import { PRAZO_MIN } from "@/lib/constantes";
 import type { Avaliacao, AvaliacaoCliente, Fornecedor, Perfil, Reserva } from "@/lib/tipos";
 import { EscolherEstrelas, Estrelas, Estrelinhas } from "./Estrelas";
@@ -25,7 +25,7 @@ export function Ticket({ b, ctx, f, cli, av, onAvaliou }: { b: Reserva; ctx: "cl
   if (!f) return null;
   const past = isPast(b), st = statusReal(b);
   const cancel = st === "cancelada", expir = st === "expirada", pend = st === "pendente";
-  const status = cancel ? <span className="chip bad">Cancelada</span> : expir ? <span className="chip bad">Expirada</span> : pend && !past ? <span className="chip warn">{b.a_combinar || b.dur_a_combinar ? "Aguardando confirmação" : PAGAMENTOS_ATIVOS ? "Aguardando pagamento" : "Aguardando confirmação"}</span> : past ? <span className="chip">Concluída</span> : <span className="chip ok">Confirmada</span>;
+  const status = cancel ? <span className="chip bad">Cancelada</span> : expir ? <span className="chip bad">Expirada</span> : pend && !past ? <span className="chip warn">{aCombinar(b) ? "Aguardando confirmação" : PAGAMENTOS_ATIVOS ? "Aguardando pagamento" : "Aguardando confirmação"}</span> : past ? <span className="chip">Concluída</span> : <span className="chip ok">Confirmada</span>;
   const nomeCli = cli?.nome || b.avulso_nome || "Cliente";
   const tel = cli?.telefone || b.avulso_tel || "";
   const nome = ctx === "cliente" ? f.nome : nomeCli;
@@ -81,7 +81,7 @@ export function Ticket({ b, ctx, f, cli, av, onAvaliou }: { b: Reserva; ctx: "cl
 
   const exp = b.expira_em ? new Date(b.expira_em).getTime() : 0;
   let payLine: React.ReactNode = null;
-  if (pend && (b.a_combinar || b.dur_a_combinar) && !past) payLine = <div style={{ fontSize: ".82rem", color: "var(--slot-ink)" }}>{ctx === "cliente" ? `${b.a_combinar ? "Preço" : "Tempo"} a combinar. O horário fica reservado até o profissional confirmar. Combine pelo WhatsApp.` : `${b.a_combinar ? "Preço" : "Tempo"} a combinar. Combine com o cliente e confirme o agendamento.`}</div>;
+  if (pend && aCombinar(b) && !past) payLine = <div style={{ fontSize: ".82rem", color: "var(--slot-ink)" }}>{ctx === "cliente" ? `${b.a_combinar ? "Preço" : "Tempo"} a combinar. O horário fica reservado até o profissional confirmar. Combine pelo WhatsApp.` : `${b.a_combinar ? "Preço" : "Tempo"} a combinar. Combine com o cliente e confirme o agendamento.`}</div>;
   else if (!PAGAMENTOS_ATIVOS) payLine = null; // pagamentos pausados: nada sobre pagamento
   else if (expir) payLine = <div className="muted" style={{ fontSize: ".82rem" }}>O pagamento não foi feito em {PRAZO_MIN} minutos e o horário foi liberado.</div>;
   else if (b.exigido > 0) {
@@ -106,7 +106,7 @@ export function Ticket({ b, ctx, f, cli, av, onAvaliou }: { b: Reserva; ctx: "cl
     : `Olá, ${nomeCli.split(" ")[0]}! Aqui é ${f.nome}, sobre seu horário de ${b.servico} em ${fmtDate(b.data)} às ${b.hora}.`;
   const wa = <WaBtn tel={ctx === "cliente" ? f.telefone : tel} msg={waMsg} />;
   // pedido que o profissional precisa confirmar: o WhatsApp fica à vista, sem abrir o agendamento
-  const combinarJa = pend && !past && (b.a_combinar || b.dur_a_combinar);
+  const combinarJa = pend && !past && aCombinar(b);
   // pedido pendente na agenda do profissional: o botão de agendar fica junto ao pedido, sem abrir
   const pedidoProf = ctx === "fornecedor" && pend && !past && vivo(b);
   const combMsg = ctx === "cliente"
@@ -134,8 +134,8 @@ export function Ticket({ b, ctx, f, cli, av, onAvaliou }: { b: Reserva; ctx: "cl
       const pr = ctx === "cliente" ? podeRemarcar(b, f) : { ok: true };
       if (!pr.ok) remMsg = pr.msg;
       actions = <>
-        {PAGAMENTOS_ATIVOS && pend && ctx === "cliente" && !b.a_combinar && !b.dur_a_combinar && <button className="btn sm primary" onClick={() => app.pagar(b, f)}>Pagar {brl(b.exigido)}</button>}
-        {pend && ctx === "fornecedor" && (b.a_combinar || b.dur_a_combinar
+        {PAGAMENTOS_ATIVOS && pend && ctx === "cliente" && !aCombinar(b) && <button className="btn sm primary" onClick={() => app.pagar(b, f)}>Pagar {brl(b.exigido)}</button>}
+        {pend && ctx === "fornecedor" && (aCombinar(b)
           ? <button className="btn sm primary" onClick={() => app.agendar({ fornecedorId: f.id, reservaId: b.id, confirmar: true })}>Confirmar agendamento</button>
           : <button className="btn sm primary" disabled={env} onClick={() => acao("confirmar_pagamento", PAGAMENTOS_ATIVOS ? "Pagamento registrado e reserva confirmada." : "Reserva confirmada.", waConfirmar)}>{PAGAMENTOS_ATIVOS ? "Confirmar pagamento recebido" : "Confirmar agendamento"}</button>)}
         {pr.ok && <button className="btn sm" onClick={() => app.agendar({ fornecedorId: f.id, reservaId: b.id })}>Remarcar</button>}

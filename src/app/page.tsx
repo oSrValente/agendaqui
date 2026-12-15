@@ -6,7 +6,7 @@ import { Avatar, Carregando, Ico } from "@/components/ui";
 import { buscarFornecedores, numerosComunidade, type Numeros, ocupados as buscarOcupados } from "@/lib/dados";
 import { addDays, fmtDate, today } from "@/lib/datas";
 import { brl, msgErro } from "@/lib/formato";
-import { coverStyle, inPeriod, nextFree, servicoMaisCurto, slots } from "@/lib/regras";
+import { aceitaOnline, coverStyle, inPeriod, nextFree, servicoMaisCurto, slots } from "@/lib/regras";
 import { CATS, UFN } from "@/lib/constantes";
 import { useCidades } from "@/lib/cidades";
 import type { Fornecedor, Ocupado } from "@/lib/tipos";
@@ -82,9 +82,9 @@ export default function Busca() {
       (times.length ? com : sem).push(
         <article key={p.id} className="card pcard">{head}
           <p className="muted" style={{ fontSize: ".9rem" }}>{p.descricao}</p>
-          <div>{p.agenda_online && <div className="label" style={{ marginBottom: 6 }}>{times.length ? `Livre ${date === today() ? "hoje" : fmtDate(date!)} · ${svc.nome}` : data ? `Sem horários livres ${data === today() ? "hoje" : "neste dia"}` : "Sem horários livres no momento"}</div>}
+          <div>{aceitaOnline(p) && <div className="label" style={{ marginBottom: 6 }}>{times.length ? `Livre ${date === today() ? "hoje" : fmtDate(date!)} · ${svc.nome}` : data ? `Sem horários livres ${data === today() ? "hoje" : "neste dia"}` : "Sem horários livres no momento"}</div>}
             {meu ? <p className="muted" style={{ fontSize: ".85rem" }}>Este é o seu negócio. Para agendar clientes, use como profissional.</p>
-            : !p.agenda_online ? <p className="muted" style={{ fontSize: ".85rem" }}>Este profissional agenda pelo WhatsApp.</p>
+            : !aceitaOnline(p) ? <p className="muted" style={{ fontSize: ".85rem" }}>Este profissional agenda pelo WhatsApp por enquanto.</p>
             : <div className="slots">{times.slice(0, 6).map((t) => <button key={t} className="slot" onClick={() => app.agendar({ fornecedorId: p.id, data: date!, hora: t })}>{t}</button>)}
               {times.length > 6 && <Link className="slot" style={{ textDecoration: "none" }} href={`/f/${p.slug}`}>+{times.length - 6}</Link>}</div>}</div>
           <div className="foot"><span className="muted" style={{ fontSize: ".85rem" }}>{from === null ? <>Preço <b style={{ color: "var(--ink)" }}>a combinar</b></> : <>a partir de <b className="price" style={{ color: "var(--ink)" }}>{brl(from)}</b></>}</span>

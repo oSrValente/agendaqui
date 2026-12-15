@@ -433,25 +433,32 @@ function AbaPagamento({ p }: { p: Fornecedor }) {
 /** o profissional escolhe se o cliente paga só por Pix ou por cartão e Pix */
 function TipoPagamento({ p }: { p: Fornecedor }) {
   const app = useApp();
-  const [cartao, setCartao] = useState<boolean | null>(null);
+  const [d, setD] = useState<{ cartao: boolean; repassa: boolean } | null>(null);
   const atual = p.aceita_cartao !== false;
+  const repassa = !!p.repassa_taxas;
   const txtPix = `Taxa total de cerca de 2% por pagamento (Mercado Pago + ${MARCA.nome}).`;
   const txtCartao = `No Pix, cerca de 2%. No cartão de crédito, cerca de 6% por pagamento (Mercado Pago + ${MARCA.nome}).`;
   const taxas = <p className="muted" style={{ fontSize: ".85rem" }}>As taxas saem do valor que você recebe. As taxas do Mercado Pago pode mudar conforme o prazo que você escolher para receber as vendas no cartão no app do Mercado Pago.</p>;
+  const txtRepassa = "As taxas do Mercado Pago e do site são somadas ao valor que o cliente paga pelo site. Você recebe o valor cheio do serviço. O cliente vê o valor das taxas antes de pagar.";
   async function salvar() {
-    if (cartao === null) return;
-    if (await salvarForn(app, p.id, { aceita_cartao: cartao }, "Tipo de pagamento salvo.")) setCartao(null);
+    if (!d) return;
+    if (await salvarForn(app, p.id, { aceita_cartao: d.cartao, repassa_taxas: d.repassa }, "Tipo de pagamento salvo.")) setD(null);
   }
-  const o = (v: boolean, t: string, sub: string) => <label className={cartao === v ? "on" : ""}><input type="radio" name="pg-meio" checked={cartao === v} onChange={() => setCartao(v)} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{sub}</span></span></label>;
-  if (cartao !== null) return <div className="card stack" style={{ maxWidth: 680 }}><h3>Editar tipo de pagamento</h3>
+  const o = (v: boolean, t: string, sub: string) => <label className={d?.cartao === v ? "on" : ""}><input type="radio" name="pg-meio" checked={d?.cartao === v} onChange={() => setD({ ...d!, cartao: v })} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{sub}</span></span></label>;
+  const r = (v: boolean, t: string, sub: string) => <label className={d?.repassa === v ? "on" : ""}><input type="radio" name="pg-repassa" checked={d?.repassa === v} onChange={() => setD({ ...d!, repassa: v })} /><span><b>{t}</b><br /><span className="muted" style={{ fontSize: ".85rem" }}>{sub}</span></span></label>;
+  if (d) return <div className="card stack" style={{ maxWidth: 680 }}><h3>Editar tipo de pagamento</h3>
     <div className="opts">{o(false, "Via Pix", txtPix)}{o(true, "Via cartão e Pix", txtCartao)}</div>
     {taxas}
-    <div className="row"><button className="btn primary" onClick={salvar}>Salvar</button><button className="btn" onClick={() => setCartao(null)}>Cancelar</button></div>
+    <span className="label">Quem paga as taxas</span>
+    <div className="opts">{r(false, "Eu pago as taxas", "As taxas saem do valor que você recebe. O cliente paga só o valor do serviço.")}
+      {r(true, "Repassar as taxas ao cliente", txtRepassa)}</div>
+    <div className="row"><button className="btn primary" onClick={salvar}>Salvar</button><button className="btn" onClick={() => setD(null)}>Cancelar</button></div>
   </div>;
-  return <div className="card stack" style={{ maxWidth: 680 }}><div className="secthead"><h3>Tipo de pagamento</h3><button className="btn sm" onClick={() => setCartao(atual)}>Editar</button></div>
-    <dl className="view"><dt>Seus clientes pagam</dt><dd>{atual ? "Via cartão e Pix" : "Via Pix"}</dd></dl>
+  return <div className="card stack" style={{ maxWidth: 680 }}><div className="secthead"><h3>Tipo de pagamento</h3><button className="btn sm" onClick={() => setD({ cartao: atual, repassa })}>Editar</button></div>
+    <dl className="view"><dt>Seus clientes pagam</dt><dd>{atual ? "Via cartão e Pix" : "Via Pix"}</dd>
+      <dt>Taxas</dt><dd>{repassa ? "Repassadas ao cliente" : "Pagas por você"}</dd></dl>
     <p className="muted" style={{ fontSize: ".85rem" }}>{atual ? txtCartao : txtPix}</p>
-    {taxas}
+    {repassa ? <p className="muted" style={{ fontSize: ".85rem" }}>{txtRepassa}</p> : taxas}
   </div>;
 }
 

@@ -7,7 +7,7 @@ import { brl, msgErro } from "@/lib/formato";
 import { vivo } from "@/lib/regras";
 import type { Fornecedor, Reserva } from "@/lib/tipos";
 
-type Cobranca = { id: string; valor: number; copia_cola: string; qr: string; teste?: boolean };
+type Cobranca = { id: string; valor: number; copia_cola: string; qr: string; teste?: boolean; servico?: number; taxas?: number; cartao?: number | null };
 
 /**
  * Pagamento do agendamento.
@@ -119,6 +119,7 @@ export function ModalPagar({ r: r0, f, fechar, restam = 0 }: { r: Reserva; f: Fo
           </div></div>}
         <div className="card" style={{ background: "var(--surface-2)", border: 0, padding: 12 }}>
           <div className="row" style={{ justifyContent: "space-between" }}><span>{r.exigido < r.preco ? "Sinal a pagar agora" : "Valor a pagar agora"}</span><b className="price" style={{ fontSize: "1.2rem" }}>{brl(valor)}</b></div>
+          {!!cob?.taxas && <div className="muted" style={{ fontSize: ".85rem" }}>{brl(cob.servico ?? valor - cob.taxas)} do serviço + {brl(cob.taxas)} de taxas do pagamento online (Pix).</div>}
           {r.exigido < r.preco && <div className="muted" style={{ fontSize: ".85rem" }}>Restante de {brl(r.preco - r.exigido)} no local.</div>}
         </div>
         <div className="payinfo"><span>Seu horário fica guardado até <b>{hhmm(exp)}</b>. Se o pagamento não for confirmado até lá, o horário volta a ficar livre para outras pessoas.</span></div>
@@ -148,7 +149,7 @@ export function ModalPagar({ r: r0, f, fechar, restam = 0 }: { r: Reserva; f: Fo
           </div>
         </>}
         {!simulado && f.aceita_cartao !== false && <div className="row" style={{ justifyContent: "space-between", borderTop: "1px solid var(--line, #ddd)", paddingTop: 10 }}>
-          <span className="muted" style={{ fontSize: ".85rem" }}>Prefere cartão de crédito? Você paga na página segura do Mercado Pago.</span>
+          <span className="muted" style={{ fontSize: ".85rem" }}>Prefere cartão de crédito? Você paga na página segura do Mercado Pago{cob?.taxas && cob.cartao ? <>. No cartão, com as taxas, fica {brl(cob.cartao)}</> : null}.</span>
           <button className="btn" onClick={cartao} disabled={env}>Pagar com cartão</button></div>}
       </div>
     </div>

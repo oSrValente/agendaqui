@@ -12,7 +12,7 @@ export type Fornecedor = {
   geo_lat: number | null; geo_lng: number | null; horarios: Horarios; bloqueios: string[]; bloqueios_h: BloqueioH[]; agenda_online: boolean; tem_endereco: boolean;
   /** o que aparece na página pública (padrão: tudo) */
   mostrar_local: boolean; mostrar_contato: boolean;
-  pag_modo: PagModo; pag_percentual: number; pix: string; recebe_pix: boolean; aceita_cartao?: boolean; rem_permite: boolean; rem_horas: number; port_cats: string[];
+  pag_modo: PagModo; pag_percentual: number; pix: string; recebe_pix: boolean; aceita_cartao?: boolean; repassa_taxas?: boolean; rem_permite: boolean; rem_horas: number; port_cats: string[];
   categorias: string[]; nota_media: number | null; nota_qtd: number; intervalo: number; intervalo_auto?: boolean; dur_min: number;
   servicos: Servico[]; portfolio: Foto[];
 };

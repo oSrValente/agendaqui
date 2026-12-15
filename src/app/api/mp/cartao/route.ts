@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { comissaoDe, ErroMP, mp, SITE, tokenDo } from "@/lib/mp";
+import { cobrancaDe, ErroMP, mp, SITE, tokenDo } from "@/lib/mp";
 import { dataMP, erro, reservaParaPagar } from "@/lib/mpRotas";
 
 export const dynamic = "force-dynamic";
@@ -16,11 +16,11 @@ export async function POST(req: NextRequest) {
   try {
     const token = await tokenDo(f.id);
     if (!token) return erro("Este profissional precisa ligar de novo a conta Mercado Pago.");
-    const comissao = await comissaoDe(Number(r.preco) || valor, valor);
+    const { total, comissao } = await cobrancaDe(f, Number(r.preco) || valor, valor, "cartao");
     const volta = `${SITE}/api/mp/retorno?f=${f.id}`;
     const expira = Math.max(new Date(r.expira_em || 0).getTime(), Date.now() + 15 * 60000);
     const pref = await mp<{ init_point: string }>(token, "/checkout/preferences", { method: "POST", body: {
-      items: [{ id: r.id, title: x.descricao, description: f.nome, quantity: 1, unit_price: valor, currency_id: "BRL" }],
+      items: [{ id: r.id, title: x.descricao, description: f.nome, quantity: 1, unit_price: total, currency_id: "BRL" }],
       payer: { email: x.email || undefined, name: x.nome || undefined },
       external_reference: r.id,
       notification_url: `${SITE}/api/mp/webhook?f=${f.id}`,

@@ -31,6 +31,7 @@ export default function Termos() {
       <h2>Pagamentos</h2>
       <ul>
         <li>O profissional escolhe se aceita só Pix ou Pix e cartão.</li>
+        <li>O profissional pode repassar ao cliente as taxas do Mercado Pago e do {n}. Nesse caso, as taxas são somadas ao valor pago pelo site e o cliente vê o valor delas antes de pagar.</li>
         <li>Os pagamentos pelo site (Pix ou cartão) são processados pelo Mercado Pago e caem na conta Mercado Pago do próprio profissional. O {n} não guarda dados de cartão.</li>
         <li>As tarifas do Mercado Pago são cobradas pelo Mercado Pago, na conta do profissional, conforme as condições da conta dele.</li>
         <li>Pelo uso da plataforma, o {n} cobra do profissional uma taxa de 1,01% do valor total de cada agendamento pago pelo site. A taxa é descontada automaticamente do pagamento recebido.</li>

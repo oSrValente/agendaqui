@@ -90,9 +90,23 @@ export async function comissaoDe(precoTotal: number, valorAgora: number) {
   return Math.min(Math.max(0, c), Math.max(0, valorAgora - 0.01));
 }
 
-/** quanto cobrar do cliente agora (se o profissional repassa as taxas, o preço da reserva já vem com elas) */
-export async function cobrancaDe(_f: unknown, precoTotal: number, valor: number) {
-  return { total: valor, comissao: await comissaoDe(precoTotal, valor) };
+async function configNum(chave: string, padrao: number) {
+  const { data } = await supaAdmin().from("config").select("valor").eq("chave", chave).maybeSingle();
+  const n = Number(data?.valor);
+  return Number.isFinite(n) && n >= 0 && n < 50 ? n : padrao;
+}
+
+/**
+ * Quanto cobrar do cliente agora. Se o profissional repassa as taxas, o preço da reserva já vem com elas
+ * (calculadas pela taxa do cartão quando ele aceita cartão). No Pix, o cliente ganha o desconto da diferença.
+ */
+export async function cobrancaDe(f: { repassa_taxas?: boolean | null; aceita_cartao?: boolean | null }, precoTotal: number, valor: number, tipo: "pix" | "cartao" = "cartao") {
+  const comissao = await comissaoDe(precoTotal, valor);
+  if (tipo !== "pix" || !f.repassa_taxas || f.aceita_cartao === false) return { total: valor, comissao };
+  const site = await comissaoPct();
+  const pix = await configNum("taxa_mp_pix", 0.99), cartao = await configNum("taxa_mp_cartao", 4.98);
+  const total = Math.round(valor * ((1 - (site + cartao) / 100) / (1 - (site + pix) / 100)) * 100) / 100;
+  return { total: Math.min(valor, Math.max(total, comissao + 0.01)), comissao };
 }
 
 export async function comissaoPct() {
@@ -132,7 +146,8 @@ export async function conferirPagamentoMP(fornecedor: string, pagamento: string)
     return { status: "pendente", reserva };
   }
   // valor menor que o combinado não confirma (o profissional pode confirmar à mão)
-  if (Number(p.transaction_amount) + 0.009 < Number(r.exigido) - Number(r.pago)) return { status: "pendente", reserva };
+  // (o Pix tem o valor fixado por nós e pode ter desconto; a conferência vale para o cartão)
+  if (!c && Number(p.transaction_amount) + 0.009 < Number(r.exigido) - Number(r.pago)) return { status: "pendente", reserva };
   const { data: res, error } = await adm.rpc("pix_pago", { p_cobranca: id });
   if (error) throw error;
   if (res === "devolver") {

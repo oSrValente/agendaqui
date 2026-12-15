@@ -19,8 +19,9 @@ export async function POST(req: NextRequest) {
   const { data: velha } = await adm.from("cobrancas").select("id, valor, copia_cola, qr").eq("reserva_id", r.id).eq("status", "pendente")
     .eq("provedor", "mp").eq("tipo", "pix").order("criado_em", { ascending: false }).limit(1).maybeSingle();
   const preco = Number(r.preco) || valor;
-  const { total, comissao } = await cobrancaDe(f, preco, valor);
-  if (velha && Number(velha.valor) === total) return NextResponse.json({ id: velha.id, valor: total, copia_cola: velha.copia_cola, qr: velha.qr });
+  const { total, comissao } = await cobrancaDe(f, preco, valor, "pix");
+  // valor guardado na cobrança = quanto conta como pago (sem o desconto do Pix)
+  if (velha && Number(velha.valor) === valor) return NextResponse.json({ id: velha.id, valor: total, cheio: valor, copia_cola: velha.copia_cola, qr: velha.qr });
   try {
     const token = await tokenDo(f.id);
     if (!token) return erro("Este profissional precisa ligar de novo a conta Mercado Pago.");
@@ -35,10 +36,10 @@ export async function POST(req: NextRequest) {
     const td = p.point_of_interaction?.transaction_data;
     if (!td?.qr_code) throw new ErroMP("O Mercado Pago não devolveu o código Pix.");
     const id = String(p.id);
-    const { error } = await adm.from("cobrancas").upsert({ id, reserva_id: r.id, valor: total, copia_cola: td.qr_code, qr: td.qr_code_base64 || "", provedor: "mp", tipo: "pix" });
+    const { error } = await adm.from("cobrancas").upsert({ id, reserva_id: r.id, valor, copia_cola: td.qr_code, qr: td.qr_code_base64 || "", provedor: "mp", tipo: "pix" });
     if (error) throw error;
     if (velha) await adm.from("cobrancas").update({ status: "cancelada" }).eq("id", velha.id);
-    return NextResponse.json({ id, valor: total, copia_cola: td.qr_code, qr: td.qr_code_base64 || "" });
+    return NextResponse.json({ id, valor: total, cheio: valor, copia_cola: td.qr_code, qr: td.qr_code_base64 || "" });
   } catch (e) {
     console.error("mp/pix", e);
     return erro(e instanceof ErroMP ? e.message : "Não foi possível gerar o Pix agora. Tente de novo.", 502);

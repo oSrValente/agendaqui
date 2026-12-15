@@ -7,7 +7,7 @@ import { brl, msgErro } from "@/lib/formato";
 import { vivo } from "@/lib/regras";
 import type { Fornecedor, Reserva } from "@/lib/tipos";
 
-type Cobranca = { id: string; valor: number; copia_cola: string; qr: string; teste?: boolean };
+type Cobranca = { id: string; valor: number; cheio?: number; copia_cola: string; qr: string; teste?: boolean };
 
 /**
  * Pagamento do agendamento.
@@ -119,6 +119,7 @@ export function ModalPagar({ r: r0, f, fechar, restam = 0 }: { r: Reserva; f: Fo
           </div></div>}
         <div className="card" style={{ background: "var(--surface-2)", border: 0, padding: 12 }}>
           <div className="row" style={{ justifyContent: "space-between" }}><span>{r.exigido < r.preco ? "Sinal a pagar agora" : "Valor a pagar agora"}</span><b className="price" style={{ fontSize: "1.2rem" }}>{brl(valor)}</b></div>
+          {cob?.cheio != null && cob.cheio > cob.valor && <div className="muted" style={{ fontSize: ".85rem" }}>Valor com desconto para pagamento no Pix (de {brl(cob.cheio)} por {brl(cob.valor)}).</div>}
           {r.exigido < r.preco && <div className="muted" style={{ fontSize: ".85rem" }}>Restante de {brl(r.preco - r.exigido)} no local.</div>}
         </div>
         <div className="payinfo"><span>Seu horário fica guardado até <b>{hhmm(exp)}</b>. Se o pagamento não for confirmado até lá, o horário volta a ficar livre para outras pessoas.</span></div>
@@ -148,7 +149,7 @@ export function ModalPagar({ r: r0, f, fechar, restam = 0 }: { r: Reserva; f: Fo
           </div>
         </>}
         {!simulado && f.aceita_cartao !== false && <div className="row" style={{ justifyContent: "space-between", borderTop: "1px solid var(--line, #ddd)", paddingTop: 10 }}>
-          <span className="muted" style={{ fontSize: ".85rem" }}>Prefere cartão de crédito? Você paga na página segura do Mercado Pago.</span>
+          <span className="muted" style={{ fontSize: ".85rem" }}>Prefere cartão de crédito? Você paga {brl(cob?.cheio ?? valor)} na página segura do Mercado Pago.</span>
           <button className="btn" onClick={cartao} disabled={env}>Pagar com cartão</button></div>}
       </div>
     </div>

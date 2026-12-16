@@ -40,7 +40,8 @@ export function msgErro(e: unknown): string {
   if (/Email link is invalid|expired/i.test(m)) return "O link expirou ou já foi usado. Peça um novo.";
   if (/Invalid login credentials/i.test(m)) return "E-mail ou senha incorretos.";
   if (/Email not confirmed/i.test(m)) return "Confirme seu e-mail pelo link que enviamos antes de entrar.";
-  if (/User already registered/i.test(m)) return "Este e-mail já está ligado a outra conta. Use a aba Entrar.";
+  // resposta genérica: não confirma se o e-mail tem conta (evita descobrir quem é cliente do site)
+  if (/User already registered/i.test(m)) return "Não foi possível criar a conta com esses dados. Se você já tem conta, use a aba Entrar ou Esqueci minha senha.";
   if (/rate limit|too many/i.test(m)) return "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.";
   if (/Password should be/i.test(m)) return "A senha precisa ter pelo menos 6 caracteres.";
   if (/Failed to fetch|NetworkError/i.test(m)) return "Sem conexão com o servidor. Confira sua internet.";

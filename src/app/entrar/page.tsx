@@ -10,6 +10,7 @@ import { buscaGoogle, cnpjValido, cpfValido, digits, emailValido, mascaraCPF, ma
 import { CATS, LOGIN_APPLE, LOGIN_GOOGLE, MAPSRE, UFN } from "@/lib/constantes";
 import { useCidades } from "@/lib/cidades";
 import { supa } from "@/lib/supabase/client";
+import { caminhoSeguro } from "@/lib/volta";
 
 export default function Page() { return <Suspense fallback={<Carregando />}><Entrar /></Suspense>; }
 
@@ -19,7 +20,8 @@ const vazio: Form = { tipo: "cliente", nome: "", prof: "", email: "", senha: "",
 function Entrar() {
   const app = useApp(); const router = useRouter(); const sp = useSearchParams();
   const completar = sp.get("completar") === "1";
-  const volta = sp.get("volta");
+  /** só caminhos do próprio site (o servidor confere de novo em /auth/callback) */
+  const volta = caminhoSeguro(sp.get("volta"), "") || null;
   /** veio do botão Agendar de um profissional */
   const paraAgendar = sp.get("motivo") === "agendar" && !!volta;
   /** leva o "volta" junto quando a página troca (ex.: Google -> completar cadastro) */
@@ -57,7 +59,7 @@ function Entrar() {
         window.location.href = "/api/mp/conectar?volta=" + encodeURIComponent(`/f/${forn.slug}?aba=perfil`);
         return;
       }
-      router.replace(volta && volta.startsWith("/") ? volta : app.fornecedor ? "/painel" : "/agenda");
+      router.replace(volta ? volta : app.fornecedor ? "/painel" : "/agenda");
       if (entrou.current) app.toast("Bem-vindo(a), " + app.perfil.nome.split(" ")[0] + ".");
       entrou.current = false;
     }
@@ -148,7 +150,9 @@ function Entrar() {
   let body: React.ReactNode;
   if (enviado) {
     body = <><h2>Confira seu e-mail</h2>
-      <div className="okbox">Enviamos um link para <b>{enviado}</b>. Abra o e-mail e toque no link para {aba === "criar" ? "confirmar sua conta" : "criar uma nova senha"}.</div>
+      <div className="okbox">{aba === "criar"
+        ? <>Se <b>{enviado}</b> ainda não tiver conta, enviamos um link para confirmar. Abra o e-mail e toque no link. Se você já tem conta com esse e-mail, use Entrar ou Esqueci minha senha.</>
+        : <>Se existir uma conta com <b>{enviado}</b>, enviamos um link para criar uma nova senha.</>}</div>
       <p className="muted" style={{ fontSize: ".85rem" }}>Não chegou? Veja a caixa de spam ou promoções.</p>
       <button className="btn" onClick={() => trocarAba("entrar")}>Voltar para Entrar</button></>;
   } else if (aba === "criar" || completar) {

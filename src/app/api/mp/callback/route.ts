@@ -3,6 +3,7 @@ import { supaServidor } from "@/lib/supabase/server";
 import { lerEstado } from "@/lib/google";
 import { supaAdmin } from "@/lib/asaas";
 import { MP_REDIRECT, mpConfig, pedirToken, salvarConta } from "@/lib/mp";
+import { caminhoSeguro } from "@/lib/volta";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -12,7 +13,7 @@ export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const cfg = mpConfig();
   const est = cfg ? lerEstado(url.searchParams.get("state") || "", cfg.segredo) : null;
-  const volta = est?.volta || "/painel";
+  const volta = caminhoSeguro(est?.volta, "/painel");
   const ir = (q: string) => NextResponse.redirect(new URL(volta + (volta.includes("?") ? "&" : "?") + "mp=" + q, url.origin));
   if (!cfg || !est) return ir("erro");
   const code = url.searchParams.get("code");

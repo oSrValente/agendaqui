@@ -1,13 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { supaServidor } from "@/lib/supabase/server";
 import { assinarEstado, ESCOPO_AGENDA, googleConfig } from "@/lib/google";
+import { caminhoSeguro } from "@/lib/volta";
 
 export const dynamic = "force-dynamic";
 
 /** leva a pessoa ao Google para autorizar a Google Agenda */
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
-  const volta = (url.searchParams.get("volta") || "/perfil").startsWith("/") ? url.searchParams.get("volta") || "/perfil" : "/perfil";
+  const volta = caminhoSeguro(url.searchParams.get("volta"), "/perfil");
   const cfg = googleConfig();
   const ir = (q: string) => NextResponse.redirect(new URL(volta + (volta.includes("?") ? "&" : "?") + q, url.origin));
   if (!cfg) return ir("google=config");

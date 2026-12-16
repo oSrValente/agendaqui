@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supaServidor } from "@/lib/supabase/server";
 import { cifrar, ESCOPO_AGENDA, googleConfig, lerEstado, sincronizarReserva } from "@/lib/google";
 import { today } from "@/lib/datas";
+import { caminhoSeguro } from "@/lib/volta";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -11,7 +12,7 @@ export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const cfg = googleConfig();
   const est = cfg ? lerEstado(url.searchParams.get("state") || "", cfg.segredo) : null;
-  const volta = est?.volta || "/perfil";
+  const volta = caminhoSeguro(est?.volta, "/perfil");
   const ir = (q: string) => NextResponse.redirect(new URL(volta + (volta.includes("?") ? "&" : "?") + "google=" + q, url.origin));
   if (!cfg || !est) return ir("erro");
   if (url.searchParams.get("error")) return ir("cancelado");

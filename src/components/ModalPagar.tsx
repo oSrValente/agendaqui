@@ -114,6 +114,11 @@ export function ModalPagar({ r: r0, f, fechar, restam = 0 }: { r: Reserva; f: Fo
           <button className="btn sm" onClick={depois} aria-label="Fechar">✕</button>
         </div>
         <p>{r.servico} · {fmtDate(r.data)}, {r.hora}</p>
+        {!simulado && temCartao && <div className="field"><span>Como quer pagar?</span>
+          <div className="seg">
+            <label className={meio === "pix" ? "on" : ""}><input type="radio" name="pg-meio" checked={meio === "pix"} onChange={() => setMeio("pix")} />Pix{f.repassa_taxas ? " (com desconto)" : ""}</label>
+            <label className={meio === "cartao" ? "on" : ""}><input type="radio" name="pg-meio" checked={meio === "cartao"} onChange={() => setMeio("cartao")} />Cartão de crédito</label>
+          </div></div>}
         {podeEscolher && <div className="field"><span>Quanto quer pagar agora?</span>
           <div className="seg">
             <label className={r.exigido < r.preco ? "on" : ""}><input type="radio" name="pg-quanto" disabled={trocando} checked={r.exigido < r.preco} onChange={() => escolher(false)} />Sinal · {brl(sinal!)}</label>
@@ -133,11 +138,6 @@ export function ModalPagar({ r: r0, f, fechar, restam = 0 }: { r: Reserva; f: Fo
             <button className="btn primary" onClick={pagoSimulado} disabled={env}>{env ? "Confirmando…" : "Já paguei"}</button>
           </div>
         </> : <>
-        {temCartao && <div className="field"><span>Como quer pagar?</span>
-          <div className="seg">
-            <label className={meio === "pix" ? "on" : ""}><input type="radio" name="pg-meio" checked={meio === "pix"} onChange={() => setMeio("pix")} />Pix{f.repassa_taxas ? " (com desconto)" : ""}</label>
-            <label className={meio === "cartao" ? "on" : ""}><input type="radio" name="pg-meio" checked={meio === "cartao"} onChange={() => setMeio("cartao")} />Cartão de crédito</label>
-          </div></div>}
         {meio === null ? <>
           <p className="muted" style={{ fontSize: ".9rem" }}>Escolha como quer pagar para continuar.</p>
           <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn" onClick={depois}>Pagar depois</button></div>

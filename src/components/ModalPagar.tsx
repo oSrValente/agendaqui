@@ -38,7 +38,10 @@ export function ModalPagar({ r: r0, f, fechar, restam = 0 }: { r: Reserva; f: Fo
       setCob(j as Cobranca);
     } catch { setErro("Sem conexão. Tente de novo."); }
   }, [r.id]);
-  useEffect(() => { if (f.recebe_pix) gerar(); }, [f.recebe_pix, gerar]);
+  /** forma de pagamento: o cliente escolhe primeiro o valor, depois Pix ou cartão, e só então paga */
+  const temCartao = f.aceita_cartao !== false;
+  const [meio, setMeio] = useState<"pix" | "cartao" | null>(temCartao ? null : "pix");
+  useEffect(() => { if (f.recebe_pix && meio === "pix" && !cob) gerar(); }, [f.recebe_pix, meio, cob, gerar]);
 
   const confirmado = useCallback(async () => {
     if (acabou.current) return; acabou.current = true;
@@ -92,7 +95,6 @@ export function ModalPagar({ r: r0, f, fechar, restam = 0 }: { r: Reserva; f: Fo
     try {
       const n = await rpc<Reserva>("escolher_pagamento", { p_reserva: r.id, p_integral: integral });
       setR({ ...r, exigido: Number(n.exigido) }); setCob(null);
-      if (f.recebe_pix) await gerar();
     } catch (e) { app.toast(msgErro(e)); } finally { setTrocando(false); }
   }
   async function jaPaguei() { setEnv(true); await conferir(true); setEnv(false); }
@@ -102,7 +104,7 @@ export function ModalPagar({ r: r0, f, fechar, restam = 0 }: { r: Reserva; f: Fo
     const ok = () => app.toast("Código Pix copiado.");
     try { navigator.clipboard.writeText(codigo).then(ok, () => app.toast("Selecione e copie o código.")); } catch { app.toast("Selecione e copie o código."); }
   }
-  const valor = cob?.valor ?? r.exigido - r.pago;
+  const valor = meio === "pix" && cob ? cob.valor : r.exigido - r.pago;
 
   return (
     <div className="overlay" onClick={(e) => { if (e.target === e.currentTarget) depois(); }}>
@@ -119,7 +121,7 @@ export function ModalPagar({ r: r0, f, fechar, restam = 0 }: { r: Reserva; f: Fo
           </div></div>}
         <div className="card" style={{ background: "var(--surface-2)", border: 0, padding: 12 }}>
           <div className="row" style={{ justifyContent: "space-between" }}><span>{r.exigido < r.preco ? "Sinal a pagar agora" : "Valor a pagar agora"}</span><b className="price" style={{ fontSize: "1.2rem" }}>{brl(valor)}</b></div>
-          {cob?.cheio != null && cob.cheio > cob.valor && <div className="muted" style={{ fontSize: ".85rem" }}>Valor com desconto para pagamento no Pix (de {brl(cob.cheio)} por {brl(cob.valor)}).</div>}
+          {meio === "pix" && cob?.cheio != null && cob.cheio > cob.valor && <div className="muted" style={{ fontSize: ".85rem" }}>Valor com desconto para pagamento no Pix (de {brl(cob.cheio)} por {brl(cob.valor)}).</div>}
           {r.exigido < r.preco && <div className="muted" style={{ fontSize: ".85rem" }}>Restante de {brl(r.preco - r.exigido)} no local.</div>}
         </div>
         <div className="payinfo"><span>Seu horário fica guardado até <b>{hhmm(exp)}</b>. Se o pagamento não for confirmado até lá, o horário volta a ficar livre para outras pessoas.</span></div>
@@ -129,6 +131,21 @@ export function ModalPagar({ r: r0, f, fechar, restam = 0 }: { r: Reserva; f: Fo
           <div className="row" style={{ justifyContent: "flex-end" }}>
             <button className="btn" onClick={depois}>Pagar depois</button>
             <button className="btn primary" onClick={pagoSimulado} disabled={env}>{env ? "Confirmando…" : "Já paguei"}</button>
+          </div>
+        </> : <>
+        {temCartao && <div className="field"><span>Como quer pagar?</span>
+          <div className="seg">
+            <label className={meio === "pix" ? "on" : ""}><input type="radio" name="pg-meio" checked={meio === "pix"} onChange={() => setMeio("pix")} />Pix{f.repassa_taxas ? " (com desconto)" : ""}</label>
+            <label className={meio === "cartao" ? "on" : ""}><input type="radio" name="pg-meio" checked={meio === "cartao"} onChange={() => setMeio("cartao")} />Cartão de crédito</label>
+          </div></div>}
+        {meio === null ? <>
+          <p className="muted" style={{ fontSize: ".9rem" }}>Escolha como quer pagar para continuar.</p>
+          <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn" onClick={depois}>Pagar depois</button></div>
+        </> : meio === "cartao" ? <>
+          <p className="muted" style={{ fontSize: ".9rem" }}>Você paga {brl(r.exigido - r.pago)} no cartão, na página segura do Mercado Pago. A confirmação chega sozinha.</p>
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <button className="btn" onClick={depois}>Pagar depois</button>
+            <button className="btn primary" onClick={cartao} disabled={env || trocando}>{env ? "Abrindo…" : "Pagar com cartão"}</button>
           </div>
         </> : erro ? <>
           <div className="errbox" role="alert">{erro}</div>
@@ -148,9 +165,7 @@ export function ModalPagar({ r: r0, f, fechar, restam = 0 }: { r: Reserva; f: Fo
             <button className="btn primary" onClick={jaPaguei} disabled={env}>{env ? "Conferindo…" : "Já paguei"}</button>
           </div>
         </>}
-        {!simulado && f.aceita_cartao !== false && <div className="row" style={{ justifyContent: "space-between", borderTop: "1px solid var(--line, #ddd)", paddingTop: 10 }}>
-          <span className="muted" style={{ fontSize: ".85rem" }}>Prefere cartão de crédito? Você paga {brl(cob?.cheio ?? valor)} na página segura do Mercado Pago.</span>
-          <button className="btn" onClick={cartao} disabled={env}>Pagar com cartão</button></div>}
+        </>}
       </div>
     </div>
   );

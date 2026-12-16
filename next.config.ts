@@ -29,8 +29,8 @@ const cabecalhos = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-  // por enquanto só AVISA (Report-Only): nada é bloqueado. Depois de conferir os avisos em /api/csp, trocar para "Content-Security-Policy"
-  { key: "Content-Security-Policy-Report-Only", value: CSP },
+  // valendo desde 16/12/2026 (antes ficou em Report-Only e não houve avisos). Bloqueios continuam sendo avisados em /api/csp
+  { key: "Content-Security-Policy", value: CSP },
 ];
 
 const nextConfig: NextConfig = {

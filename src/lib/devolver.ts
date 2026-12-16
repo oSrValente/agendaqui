@@ -1,4 +1,5 @@
-import { supaAdmin } from "@/lib/asaas";
+import "server-only"; // segredos: o build falha se algum arquivo do navegador importar este
+import { supaAdmin } from "@/lib/supabase/admin";
 import { mp, tokenDo } from "@/lib/mp";
 
 /**

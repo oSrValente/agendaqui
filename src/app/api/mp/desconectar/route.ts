@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { supaServidor } from "@/lib/supabase/server";
-import { supaAdmin } from "@/lib/asaas";
+import { supaAdmin } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 

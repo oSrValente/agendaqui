@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { supaServidor } from "@/lib/supabase/server";
-import { conferirCobranca } from "@/lib/asaas";
 import { conferirPagamentoMP } from "@/lib/mp";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +20,8 @@ export async function GET(req: NextRequest) {
       const forn = (c.reservas as unknown as { fornecedor_id: string } | null)?.fornecedor_id || "";
       return NextResponse.json(await conferirPagamentoMP(forn, id));
     }
-    return NextResponse.json(await conferirCobranca(id));
+    // cobranças antigas de outro provedor (Asaas, desligado): só o que está gravado no banco
+    return NextResponse.json({ status: c.status });
   }
   catch (e) { console.error("pix/status", e); return NextResponse.json({ status: "pendente" }); }
 }

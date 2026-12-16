@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { supaServidor } from "@/lib/supabase/server";
 import { lerEstado } from "@/lib/google";
-import { supaAdmin } from "@/lib/asaas";
+import { supaAdmin } from "@/lib/supabase/admin";
 import { MP_REDIRECT, mpConfig, pedirToken, salvarConta } from "@/lib/mp";
 import { caminhoSeguro } from "@/lib/volta";
 

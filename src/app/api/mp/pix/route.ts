@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { supaAdmin } from "@/lib/asaas";
+import { supaAdmin } from "@/lib/supabase/admin";
 import { cobrancaDe, ErroMP, mp, SITE, tokenDo } from "@/lib/mp";
 import { dataMP, erro, reservaParaPagar } from "@/lib/mpRotas";
 

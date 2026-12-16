@@ -1,6 +1,8 @@
+import "server-only"; // segredos: o build falha se algum arquivo do navegador importar este
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MARCA } from "@/config/marca";
+import { supaAdmin } from "@/lib/supabase/admin";
 
 /** Ligação com a Google Agenda. Roda só no servidor do site. */
 export const ESCOPO_AGENDA = "https://www.googleapis.com/auth/calendar.events";
@@ -89,9 +91,16 @@ const idFixo = (reserva: string) => "aq" + reserva.replace(/-/g, "").toLowerCase
 
 export async function sincronizarReserva(s: SupabaseClient, reservaId: string) {
   const cfg = googleConfig(); if (!cfg) return;
+  // google_dados_reserva (com a sessão da pessoa) só responde se ela for o cliente ou o profissional da reserva
   const { data, error } = await s.rpc("google_dados_reserva", { p_reserva: reservaId });
   if (error || !data) return;
   const r = data as Dados;
+  // as chaves (cifradas) do Google não vão mais para quem chama a função; o servidor busca à parte
+  if (r.pessoas.some((p) => !p.token)) {
+    const { data: tk } = await supaAdmin().rpc("google_tokens", { p_reserva: r.id });
+    const mapa = (tk || {}) as Record<string, string>;
+    r.pessoas = r.pessoas.map((p) => ({ ...p, token: p.token || mapa[p.perfil_id] || "" })).filter((p) => p.token);
+  }
   const vale = r.status === "ativa";
   const fixo = idFixo(r.id);
   for (const p of r.pessoas) {

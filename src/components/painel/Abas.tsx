@@ -60,7 +60,12 @@ function AddCpf() {
     e.preventDefault(); if (env) return;
     if (![11, 14].includes(digits(cpf).length)) { app.toast("Digite o CPF completo."); return; }
     setEnv(true);
-    try { const r = await rpc<{ nome: string }>("adicionar_cliente_cpf", { p_cpf: cpf }); setCpf(""); await app.recarregar(); app.toast(`${r.nome} entrou na sua lista de clientes.`); }
+    try {
+      // o banco devolve { erro } quando o CPF não tem conta (assim a tentativa errada também conta no limite diário)
+      const r = await rpc<{ nome?: string; erro?: string }>("adicionar_cliente_cpf", { p_cpf: cpf });
+      if (r.erro) { app.toast(r.erro); return; }
+      setCpf(""); await app.recarregar(); app.toast(`${r.nome} entrou na sua lista de clientes.`);
+    }
     catch (er) { app.toast(msgErro(er)); } finally { setEnv(false); }
   }
   return <form className="addcpf" onSubmit={ok}>

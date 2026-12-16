@@ -1,11 +1,12 @@
+import "server-only"; // segredos: o build falha se algum arquivo do navegador importar este
 import { cifrar, decifrar } from "@/lib/google";
-import { supaAdmin } from "@/lib/asaas";
+import { supaAdmin } from "@/lib/supabase/admin";
 
 /**
  * Mercado Pago: cada profissional liga a própria conta (OAuth) e as cobranças saem no nome dele.
  * Roda só no servidor do site. Variáveis na Vercel:
  *  - MP_CLIENT_ID e MP_CLIENT_SECRET: da aplicação do AgendAqui em mercadopago.com.br/developers
- *  - SUPABASE_SERVICE_ROLE_KEY: já usada pelo Asaas
+ *  - SUPABASE_SERVICE_ROLE_KEY: chave do Supabase que deixa o servidor gravar o pagamento
  */
 const API = "https://api.mercadopago.com";
 export const SITE = "https://agendaqui.me";

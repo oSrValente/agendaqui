@@ -3,9 +3,10 @@ import { supa } from "./supabase/client";
 import type { Avaliacao, AvaliacaoCliente, Fornecedor, Ocupado, Perfil, Reserva } from "./tipos";
 import { PAGAMENTOS_ATIVOS } from "@/config/pagamentos";
 
-const SEL_FORN = "*, servicos(*), portfolio(*)";
 /** quem não entrou na conta não pode ler telefone, endereço, mapa e Pix (o banco recusa) */
 const SEL_PUBLICO = "id, dono_id, slug, nome, categoria, categorias, uf, cidade, descricao, foto, capa, horarios, bloqueios, bloqueios_h, agenda_online, tem_endereco, mostrar_local, mostrar_contato, pag_modo, pag_percentual, recebe_pix, aceita_cartao, repassa_taxas, rem_permite, rem_horas, port_cats, nota_media, nota_qtd, intervalo, intervalo_auto, dur_min, servicos(*), portfolio(*)";
+/** logado: + telefone (botão do WhatsApp). Endereço, mapa e Pix vêm só por locais_fornecedores (o banco decide quem vê) */
+const SEL_FORN = SEL_PUBLICO.replace(", servicos(*)", ", telefone, criado_em, servicos(*)");
 let euId: string | null = null;
 /** taxas (config pública) para o preço com taxas repassadas, iguais à função fator_cliente do banco */
 let taxas: Record<string, number> | null = null;
@@ -20,6 +21,29 @@ async function sel() {
 export function fatorCliente(f: { repassa_taxas?: boolean | null; recebe_pix?: boolean | null; aceita_cartao?: boolean | null }, t: Record<string, number> | null) {
   if (!f.repassa_taxas || !f.recebe_pix || !t) return 1;
   return 1 / (1 - ((t.comissao_pct || 0) + ((f.aceita_cartao !== false ? t.taxa_mp_cartao : t.taxa_mp_pix) || 0)) / 100);
+}
+
+type Local = { id: string; endereco: string | null; maps_link: string | null; geo_lat: number | null; geo_lng: number | null; pix: string | null };
+/**
+ * Endereço, mapa e Pix: o banco só entrega ao próprio profissional, a quem tem agendamento com ele
+ * ou (endereço e mapa) quando ele deixa o local visível. Quem não entrou não recebe nada.
+ */
+async function completarLocais(lista: Fornecedor[]) {
+  if (!euId || !lista.length) return lista;
+  const ids = lista.map((f) => f.id);
+  let locais: Local[] | null = null;
+  const { data, error } = await supa().rpc("locais_fornecedores", { p_ids: ids });
+  if (!error) locais = data as Local[];
+  else {
+    // banco ainda sem a função nova (antes da atualização): lê direto, como era antes
+    const r = await supa().from("fornecedores").select("id, endereco, maps_link, geo_lat, geo_lng, pix").in("id", ids);
+    locais = (r.data as Local[] | null) || [];
+  }
+  const mapa = new Map((locais || []).map((l) => [l.id, l]));
+  return lista.map((f) => {
+    const l = mapa.get(f.id);
+    return l ? { ...f, endereco: l.endereco || "", maps_link: l.maps_link || "", geo_lat: l.geo_lat, geo_lng: l.geo_lng, pix: l.pix || "" } : f;
+  });
 }
 
 function arrumar(f: Fornecedor): Fornecedor {
@@ -50,23 +74,23 @@ export async function buscarFornecedores(filtro: { uf?: string; cidade?: string;
   if (filtro.cat) q = q.contains("categorias", [filtro.cat]);
   const { data, error } = await q;
   if (error) throw error;
-  return (data as Fornecedor[]).map(arrumar);
+  return (await completarLocais(data as unknown as Fornecedor[])).map(arrumar);
 }
 export async function fornecedorPorSlug(slug: string) {
   const { data, error } = await supa().from("fornecedores").select(await sel()).eq("slug", slug).maybeSingle();
   if (error) throw error;
-  return data ? arrumar(data as Fornecedor) : null;
+  return data ? arrumar((await completarLocais([data as unknown as Fornecedor]))[0]) : null;
 }
 export async function fornecedorPorId(id: string) {
   const { data, error } = await supa().from("fornecedores").select(await sel()).eq("id", id).maybeSingle();
   if (error) throw error;
-  return data ? arrumar(data as Fornecedor) : null;
+  return data ? arrumar((await completarLocais([data as unknown as Fornecedor]))[0]) : null;
 }
 export async function fornecedoresPorIds(ids: string[]) {
   if (!ids.length) return [];
   const { data, error } = await supa().from("fornecedores").select(await sel()).in("id", ids);
   if (error) throw error;
-  return (data as Fornecedor[]).map(arrumar);
+  return (await completarLocais(data as unknown as Fornecedor[])).map(arrumar);
 }
 export async function ocupados(ids: string[], de: string, ate: string): Promise<Ocupado[]> {
   if (!ids.length) return [];
